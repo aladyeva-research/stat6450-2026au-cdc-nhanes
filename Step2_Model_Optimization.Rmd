@@ -1,0 +1,427 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+```{r}
+setwd('/Users/aladyeva.e/Library/CloudStorage/GoogleDrive-aladyeva.ekaterina@gmail.com/My Drive/OSU/PhD/Classes/STAT6450/Project/NHANES')
+```
+
+```{r}
+suppressPackageStartupMessages({
+  library(foreign)  
+  library(dplyr)
+  library(ggplot2)
+  library(naniar)
+  library(tidyverse)
+  library(tibble)
+  library(pROC)
+})
+set.seed(42)
+```
+
+```{r}
+df_demo <- read.xport("./raw_data/P_DEMO.xpt") %>% 
+  select(SEQN, RIDAGEYR, INDFMPIR) 
+df_diq <- read.xport("./raw_data/P_DIQ.xpt") %>%
+  select(SEQN, DIQ010, DID040) %>% 
+  filter((!is.na(DID040)) & (DID040 <= 80))
+#df_demo <- read.xport("./raw_data/")
+```
+
+```{r}
+hist(df_demo$RIDAGEYR)
+```
+
+
+```{r}
+hist((df_diq %>% filter(DIQ010 == 1))$DID040)
+```
+
+```{r}
+merged_data <- df_demo %>% filter(RIDAGEYR >= 20) %>% merge(df_diq, by = "SEQN")
+merged_data$young_diabetes <- merged_data$DID040 < 14
+```
+
+```{r}
+ggplot(merged_data %>% filter(DIQ010 == 1), 
+       aes(x = RIDAGEYR, y = DID040, color = young_diabetes)) + 
+  geom_point() + theme_minimal()
+```
+
+```{r}
+table((merged_data %>% filter(DIQ010 == 1))$young_diabetes, useNA = "ifany")
+```
+
+```{r}
+baseline_data <- read.csv("./data/NHANES_Diabetes_Cleaned.csv") %>% select(SEQN, y, BMI_5, age_10, female, race, education)
+```
+
+```{r}
+table(baseline_data$y)
+```
+
+
+```{r}
+baseline_data$y <- factor(baseline_data$y, levels = c(0, 1), labels = c("No Diabetes", "Has Diabetes"))
+baseline_data$female <- factor(baseline_data$female, levels = c(0, 1), labels = c("Male", "Female"))
+baseline_data$race <- factor(baseline_data$race, levels = c(1, 2, 3, 4, 6, 7), 
+                             labels = c("Mexican American", "other Hispanic",
+                                        "non-Hispanic White", "non-Hispanic Black", 
+                                        "non-Hispanic Asian", "other/multiracial"))
+baseline_data$education <- factor(baseline_data$education, levels = c(1, 2, 3, 4, 5), 
+                             labels = c("<9th grade", "9-11th grade",
+                                        "high school/GED", "some college/AA", 
+                                        "college graduate+"))
+
+baseline_data$college_education <- as.numeric(if_else(baseline_data$education == "college graduate+", 1, 0))
+```
+
+```{r}
+baseline_model <- glm(y ~ BMI_5 + age_10 + female + race + education, family = binomial(), data = baseline_data)
+summary(baseline_model)
+```
+
+```{r}
+baseline_model <- glm(y ~ BMI_5 + age_10 + female + race + college_education, family = binomial(), data = baseline_data)
+summary(baseline_model)
+```
+
+```{r}
+baseline_model <- glm(y ~ BMI_5 + age_10 + BMI_5*age_10 + female + race + college_education, family = binomial(), data = baseline_data)
+summary(baseline_model)
+```
+
+```{r}
+df_dbq <- read.xport("./raw_data/P_DBQ.xpt") %>% 
+  select(SEQN, DBQ700, DBD895) %>%
+  mutate(DBQ700 = if_else(DBQ700 >= 7, NA, DBQ700),
+         DBD895 = if_else(DBD895 >= 22, NA, DBD895))
+  #filter(!is.na(DBQ700) & DBQ700<7) %>%
+  #filter(!is.na(DBD895) & DBD895<22)
+df_puqmec <- read.xport("./raw_data/P_PUQMEC.xpt") %>% 
+  select(SEQN, PUQ100, PUQ110) %>%
+  mutate(PUQ100 = if_else(!(PUQ100 %in% c(1,2)), NA, PUQ100),
+         PUQ110 = if_else(!(PUQ110 %in% c(1,2)), NA, PUQ110))
+  #filter(PUQ100 %in% c(1,2) & PUQ110 %in% c(1,2))
+df_slq <- read.xport("./raw_data/P_SLQ.xpt") %>% 
+  select(SEQN, SLD012) %>% 
+  mutate(SLD012 = if_else((SLD012 < 2) | (SLD012 > 14), NA, SLD012))
+  #filter(!is.na(SLD012)) %>% filter(SLD012 >= 2 & SLD012 <= 14)
+df_paq <- read.xport("./raw_data/P_PAQ.xpt") %>% 
+  select(SEQN, PAD680) %>%
+  mutate(PAD680 = if_else(PAD680 >= 7777, NA, PAD680))
+  #filter(!is.na(PAD680) & PAD680<7777)
+df_dsqtot <- read.xport("./raw_data/P_DSQTOT.xpt") %>% 
+  select(SEQN, DSDCOUNT) %>%
+  mutate(DSDCOUNT = if_else(DSDCOUNT >= 77, NA, DSDCOUNT))
+  #filter(!is.na(DSDCOUNT) & DSDCOUNT<77)
+```
+
+
+```{r}
+merged_data <- baseline_data %>% 
+  merge(df_demo %>% select(SEQN, INDFMPIR), by = "SEQN") %>%
+  #filter(!is.na(INDFMPIR)) %>%
+  merge(df_dbq, by = "SEQN") %>% 
+  merge(df_puqmec, by = "SEQN") %>%
+  merge(df_slq, by = "SEQN") %>%
+  merge(df_paq, by = "SEQN") %>%
+  merge(df_dsqtot, by = "SEQN")
+``` 
+
+```{r}
+missing_values <- colSums(is.na(merged_data))
+missing_props <- round(missing_values/nrow(merged_data)*100,2)
+columns_with_missing <- names(missing_props[missing_props > 0])
+```
+
+```{r}
+missing_data_only <- merged_data %>%
+  select(all_of(columns_with_missing))
+
+gg_miss_upset(missing_data_only, 
+              nsets = length(columns_with_missing), 
+              text.scale = 1.2)
+```
+
+```{r}
+# baseline - 8038 rows
+# new - 6563 rows
+# removed - 1475 rows
+merged_data_clean <- merged_data %>% drop_na() %>%
+  mutate(sex = female,
+         income_ratio = INDFMPIR,
+         healthy_diet = DBQ700,
+         num_eating_out = DBD895,
+         pesticide_use = PUQ100,
+         herbicides_use = PUQ110,
+         sleep_hours = SLD012,
+         sedetary_activity = PAD680,
+         num_supplements = DSDCOUNT) %>% 
+  select(-c(female,INDFMPIR,DBQ700,DBD895,PUQ100,PUQ110,SLD012,PAD680,DSDCOUNT,education)) %>%
+  column_to_rownames("SEQN")
+merged_data_clean$healthy_diet <- factor(merged_data_clean$healthy_diet, levels = c(5, 4, 3, 2, 1), 
+                                         labels = c("Poor", "Fair", "Good", "Very Good", "Excellent"))
+merged_data_clean$pesticide_use <- factor(merged_data_clean$pesticide_use, levels = c(2, 1), 
+                                         labels = c("No", "Yes"))
+merged_data_clean$herbicides_use <- factor(merged_data_clean$herbicides_use, levels = c(2, 1), 
+                                         labels = c("No", "Yes"))
+```
+
+```{r}
+ggplot(merged_data_clean, aes(x = healthy_diet, fill = as.factor(y))) +
+  geom_bar(position = position_dodge()) +
+  labs(
+    x = "",
+    y = "Count",
+    fill = "Diabetes"
+  ) +
+  theme_minimal()
+```
+
+
+```{r}
+baseline_model <- glm(y ~ BMI_5 + age_10 + sex + race + college_education, 
+                      family = binomial(), 
+                      data = merged_data_clean)
+summary(baseline_model)
+```
+
+```{r}
+extended_model <- glm(y ~ ., 
+                      family = binomial(), 
+                      data = merged_data_clean)
+summary(extended_model)
+```
+
+```{r}
+optimal_search <- step(baseline_model, 
+                       scope = list(lower = formula(baseline_model), 
+                                    upper = formula(extended_model)),
+                       direction = "both")
+```
+
+```{r}
+formula(baseline_model)
+```
+
+
+```{r}
+formula(extended_model)
+```
+
+
+```{r}
+formula(optimal_search)
+```
+
+
+```{r}
+optimal_model <- glm(formula(optimal_search),
+                      family = binomial(), 
+                      data = merged_data_clean)
+summary(optimal_model)
+
+```
+
+```{r}
+round(coef(optimal_model),2)
+```
+```{r}
+confint(optimal_model, "sedetary_activity")
+exp(confint(optimal_model, "sedetary_activity"))
+```
+
+
+```{r}
+round(confint(optimal_model),2)
+```
+
+```{r}
+round(exp(coef(optimal_model)),2)
+```
+```{r}
+round(exp(confint(optimal_model)),2)
+```
+
+
+```{r, fig.width=10, fig.height=6}
+plot(predict(optimal_model, type = "response"),
+     residuals(optimal_model, type = "deviance"),
+     col = scales::alpha(c("blue", "red"), 0.25)[merged_data_clean$y],
+     pch = 20, cex = 2, cex.axis = 1.5, cex.lab = 1.5,
+     ylab = "Deviance Residuals", xlab = "Fitted values")
+abline(h = 0, lty = 2, col = "grey", lwd = 2)
+legend("topright", legend = levels(merged_data_clean$y),
+       col = scales::alpha(c("blue", "red"), 0.75), pch = 20, cex = 2)
+
+rl <- loess(residuals(optimal_model) ~ predict(optimal_model, type = "response"))
+y  <- predict(rl, se = TRUE)
+xvals  <- predict(optimal_model, type = "response")
+orderx <- order(xvals)
+polygon(c(rev(xvals[orderx]), xvals[orderx]),
+        c(rev((y$fit + 2 * y$se.fit)[orderx]), (y$fit - 2 * y$se.fit)[orderx]),
+        col = scales::alpha("grey50", 0.5), border = NA)
+lines(x = xvals[orderx], y = y$fit[orderx], lwd = 2, col = scales::alpha("black", 0.75))
+```
+
+```{r, fig.width=10, fig.height=6}
+toPlot <- merged_data_clean %>%
+  mutate(pred = predict(optimal_model, type = "link"),
+         college_education = factor(college_education, levels = c(0, 1), labels = c("No College Degree", "Has College Degree")))
+
+ggplot(toPlot, aes(x = age_10, y = pred, color = college_education)) +
+  geom_point(alpha = 0.35, size = 2) +
+  geom_smooth(method = "loess", se = TRUE, level = 0.95) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey40") +
+  labs(x = "Age (normalized)", y = "Predicted log-odds", 
+       color = "College Degree") +
+  facet_wrap(~ race) +
+  theme_minimal(base_size = 14)
+```
+
+```{r, fig.width=8, fig.height=6}
+plot(hatvalues(optimal_model), ylab = "Leverage", pch = 19, xlab = "")
+abline(h = 2 * mean(hatvalues(optimal_model)), col = "red", lty = 2)
+```
+
+```{r}
+sum(hatvalues(optimal_model) > 2 * mean(hatvalues(optimal_model)))
+```
+
+```{r}
+751 / 6563 * 100
+```
+
+```{r}
+n <- nrow(merged_data_clean)
+cooks_d <- cooks.distance(optimal_model)
+p <- n - summary(optimal_model)$df[2]
+threshold_f <- qf(0.5, df1 = p, df2 = n - p)
+```
+
+```{r, fig.width=8, fig.height=6}
+toPlot <- data.frame(index = 1:n,
+           cooks_distance = cooks_d)
+
+ggplot(toPlot, aes(x = index, y = cooks_distance)) + 
+  geom_point(alpha=0.3) + 
+  geom_hline(yintercept = threshold_f, 
+             color="red", linetype = "dashed") +
+  theme_minimal()
+```
+
+```{r}
+arbitrary_thresh <- 4/n
+```
+
+
+```{r, fig.width=8, fig.height=6}
+plot(cooks_d, ylab = "Cook's distance", pch = 19, col = rgb(0, 0, 0, 0.3), xlab="")
+abline(h = threshold_f, col = "red", lty = 2)
+abline(h = arbitrary_thresh, col = "darkgrey", lty = 2)
+```
+
+```{r}
+sum(cooks.distance(optimal_model) > (4/n))
+```
+
+```{r}
+length(intersect(names(hatvalues(optimal_model)[hatvalues(optimal_model) > 2 * mean(hatvalues(optimal_model))]),
+          names(cooks.distance(optimal_model)[cooks.distance(optimal_model) > (4/n)])))
+```
+
+```{r, fig.width=8, fig.height=8}
+roc_baseline <- roc(merged_data_clean$y, predict(baseline_model, type = "response"))
+roc_extended <- roc(merged_data_clean$y, predict(extended_model, type = "response"))
+roc_optimal <- roc(merged_data_clean$y, predict(optimal_model, type = "response"))
+
+plot(roc_baseline, col = "steelblue", lwd = 2)
+plot(roc_extended, col = "seagreen3",  lwd = 2, add = TRUE)
+plot(roc_optimal, col = "firebrick",  lwd = 2, add = TRUE)
+
+legend("bottomright",
+       legend = c(sprintf("Baseline model (AUC = %.3f)", as.numeric(auc(roc_baseline))),
+                  sprintf("Extended model (AUC = %.3f)", as.numeric(auc(roc_extended))),
+                  sprintf("Optimal model (AUC = %.3f)", as.numeric(auc(roc_optimal)))),
+       col = c("steelblue", "seagreen3", "firebrick"), lwd = 2, cex = 1.3)
+```
+
+```{r}
+k <- 5
+folds <- sample(rep(1:k, length.out = n))
+
+auc_baseline_cv <- numeric(k)
+auc_extended_cv <- numeric(k)
+auc_optimized_cv <- numeric(k)
+
+for (i in 1:k) {
+  train <- merged_data_clean[folds != i, ]
+  test  <- merged_data_clean[folds == i, ]
+
+  model_1 <- glm(formula(baseline_model),
+             family = binomial(), data = train)
+  model_2 <- glm(formula(extended_model),
+             family = binomial(), data = train)
+  model_3 <- glm(formula(optimal_model),
+             family = binomial(), data = train)
+
+  auc_baseline_cv[i] <- as.numeric(auc(roc(test$y, predict(model_1, newdata = test, type = "response"))))
+  auc_extended_cv[i] <- as.numeric(auc(roc(test$y, predict(model_2, newdata = test, type = "response"))))
+  auc_optimized_cv[i] <- as.numeric(auc(roc(test$y, predict(model_3, newdata = test, type = "response"))))
+}
+```
+
+```{r, fig.width=7, fig.height=6}
+boxplot(auc_baseline_cv, auc_extended_cv, auc_optimized_cv,
+        names  = c("Baseline Model", "Extended Model", "Optimal Model"),
+        ylab   = "AUC (5-fold CV)",
+        col    = c("steelblue", "seagreen3", "firebrick"),
+        cex.axis = 1.3, cex.lab = 1.3)
+```
+
+```{r}
+cat(sprintf("Baseline model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_baseline_cv), sd(auc_baseline_cv)))
+cat(sprintf("Extended model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_extended_cv), sd(auc_extended_cv)))
+cat(sprintf("Optimal model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_optimized_cv), sd(auc_optimized_cv)))
+```
+
+```{r}
+print(paste0("Baseline BIC: ", round(BIC(baseline_model),2)))
+print(paste0("Extended BIC: ", round(BIC(extended_model),2)))
+print(paste0("Optimal BIC: ", round(BIC(optimal_model),2)))
+```
+
+```{r}
+# Pseudo R2 baseline
+p <- length(coef(baseline_model))
+
+dev.mod  <- baseline_model$deviance
+dev.null <- baseline_model$null.deviance
+
+# Proportion of explained deviance (pseudo-R^2)
+1 - (dev.mod / (n - p)) / (dev.null / (n - 1))
+```
+
+```{r}
+# Pseudo R2 extended
+p <- length(coef(extended_model))
+
+dev.mod  <- extended_model$deviance
+dev.null <- extended_model$null.deviance
+
+# Proportion of explained deviance (pseudo-R^2)
+1 - (dev.mod / (n - p)) / (dev.null / (n - 1))
+```
+
+```{r}
+# Pseudo R2 optimal
+p <- length(coef(optimal_model))
+
+dev.mod  <- optimal_model$deviance
+dev.null <- optimal_model$null.deviance
+
+# Proportion of explained deviance (pseudo-R^2)
+1 - (dev.mod / (n - p)) / (dev.null / (n - 1))
+```
