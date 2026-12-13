@@ -1,6 +1,8 @@
 ---
 title: "R Notebook"
-output: html_notebook
+output:
+  html_document:
+    df_print: paged
 ---
 
 ```{r}
@@ -16,13 +18,79 @@ suppressPackageStartupMessages({
   library(tidyverse)
   library(tibble)
   library(pROC)
+  library(survey)
+  library(corrplot)
+  library(patchwork)
+  library(scales)
+  library(car)
+  library(UpSetR)
+  library(ggplotify)
+  library(grid)
 })
 set.seed(42)
 ```
 
 ```{r}
+# Additional plot functions
+# Histogram for numerical variables
+plot_hist <- function(data, var, title, xlabel,
+                      binwidth) {
+
+  med <- median(data[[var]], na.rm = TRUE)
+
+  ggplot(data, aes(x = .data[[var]])) +
+    geom_histogram(
+      binwidth = binwidth,
+      fill = continuous_color,
+      color = "white",
+      linewidth = 0.2,
+      boundary = 0
+    ) +
+    labs(
+      title = title,
+      subtitle = paste("Median:", round(med, 2)),
+      x = xlabel,
+      y = "Participants"
+    ) +
+    theme_report
+}
+
+# Percentage bar chart for categorical variables
+plot_cat <- function(data, var, title) {
+
+  plot_data <- data %>%
+    filter(!is.na(.data[[var]])) %>%
+    count(category = .data[[var]]) %>%
+    mutate(proportion = n / sum(n))
+
+  ggplot(plot_data,
+         aes(x = category, y = proportion)) +
+    geom_col(
+      fill = categorical_color,
+      width = 0.75
+    ) +
+    geom_text(
+      aes(label = percent(proportion, accuracy = 0.1)),
+      vjust = -0.4,
+      size = 2.7
+    ) +
+    scale_y_continuous(
+      labels = label_percent(),
+      expand = expansion(mult = c(0, 0.18))
+    ) +
+    labs(
+      title = title,
+      x = NULL,
+      y = "Participants (%)"
+    ) +
+    theme_report
+}
+```
+
+
+```{r}
 df_demo <- read.xport("./raw_data/P_DEMO.xpt") %>% 
-  select(SEQN, RIDAGEYR, INDFMPIR) 
+  select(SEQN, RIDAGEYR, INDFMPIR, SDMVPSU, SDMVSTRA, WTMECPRP) 
 df_diq <- read.xport("./raw_data/P_DIQ.xpt") %>%
   select(SEQN, DIQ010, DID040) %>% 
   filter((!is.na(DID040)) & (DID040 <= 80))
@@ -137,12 +205,37 @@ columns_with_missing <- names(missing_props[missing_props > 0])
 ```
 
 ```{r}
-missing_data_only <- merged_data %>%
-  select(all_of(columns_with_missing))
+missing_data <- merged_data %>%
+  select(
+    "Income-to-poverty ratio" = INDFMPIR,
+    "Diet quality" = DBQ700,
+    "Meals away from home" = DBD895,
+    "Insecticide use" = PUQ100,
+    "Herbicide use" = PUQ110,
+    "Sleep duration" = SLD012,
+    "Sedentary time" = PAD680,
+    "Dietary supplements" = DSDCOUNT
+  ) %>%
+  mutate(across(everything(), ~ as.integer(is.na(.x)))) %>%
+  as.data.frame()
 
-gg_miss_upset(missing_data_only, 
-              nsets = length(columns_with_missing), 
-              text.scale = 1.2)
+panel_a <- upset(
+  missing_data,
+  nsets = 8,
+  nintersects = 20,
+  order.by = "freq",
+  decreasing = TRUE,
+  mainbar.y.label = "Missingness intersection size",
+  sets.x.label = "Missing observations",
+  main.bar.color = "salmon",
+  sets.bar.color = "salmon",
+  matrix.color = "grey25",
+  point.size = 2.5,
+  line.size = 0.8,
+  text.scale = 1.2,
+  mb.ratio = c(0.65, 0.35)
+)
+panel_a
 ```
 
 ```{r}
@@ -167,6 +260,184 @@ merged_data_clean$pesticide_use <- factor(merged_data_clean$pesticide_use, level
                                          labels = c("No", "Yes"))
 merged_data_clean$herbicides_use <- factor(merged_data_clean$herbicides_use, levels = c(2, 1), 
                                          labels = c("No", "Yes"))
+```
+
+```{r}
+table(merged_data_clean$y)
+```
+
+## Additional QC plots
+
+```{r, fig.width=6, fig.height=6}
+numerical_merged_data <- merged_data_clean[sapply(merged_data_clean, is.numeric)]
+
+# Correlation matrix and plot
+corr_data <- merged_data_clean %>%
+  select(
+    "BMI" = BMI_5,
+    "Age" = age_10,
+    "College degree" = college_education,
+    "Income ratio" = income_ratio,
+    "Meals away from home" = num_eating_out,
+    "Sleep duration" = sleep_hours,
+    "Sedentary time" = sedetary_activity,
+    "Dietary supplements" = num_supplements
+  ) %>%
+  select(where(is.numeric))
+
+corr_matrix <- cor(
+  corr_data,
+  use = "complete.obs",
+  method = "pearson"
+)
+
+p_corr <- as.ggplot(~corrplot(
+  corr_matrix, method = "color", type = "upper",
+  diag = FALSE, order = "original",
+  addCoef.col = "black", number.cex = 0.8, number.digits = 2,
+  tl.col = "black", tl.cex = 0.9, tl.srt = 45,
+  col = rev(COL2("RdBu", 200)), cl.cex = 0.8,
+  mar = c(0, 0, 1, 0)
+))
+
+print(p_corr)
+
+```
+
+
+```{r, fig.width=14, fig.height=6}
+p_upset <- wrap_elements(
+  full = grid.grabExpr(
+    print(panel_a)
+    )
+  )
+      
+wrap_plots(
+  p_upset,
+  p_corr,
+  ncol = 2,
+  widths = c(1.2, 1)
+) +
+  plot_annotation(tag_levels = "A") &
+  theme(
+    plot.tag = element_text(
+      face = "bold", size = 20
+    )
+  )
+```
+
+```{r}
+toPlot <- merged_data_clean
+
+continuous_color <- "royalblue1"
+categorical_color <- "forestgreen"
+
+theme_report <- theme_minimal(base_size = 10) +
+  theme(
+    plot.title = element_text(
+      face = "bold", size = 10
+    ),
+    plot.subtitle = element_text(
+      size = 8, color = "grey35"
+    ),
+    axis.title = element_text(size = 9),
+    axis.text = element_text(size = 8),
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank(),
+    plot.margin = margin(5, 7, 5, 5)
+  )
+
+# Income-to-poverty ratio
+p1 <- plot_hist(
+  toPlot, "income_ratio",
+  "Income ratio",
+  "Income-to-poverty ratio",
+  binwidth = 0.25
+)
+
+# Diet quality
+p2 <- plot_cat(
+  toPlot, "healthy_diet",
+  "Diet quality"
+) +
+  theme(
+    axis.text.x = element_text(
+      angle = 45, hjust = 1
+    )
+  )
+
+# Meals away from home
+p3 <- plot_hist(
+  toPlot, "num_eating_out",
+  "Meals away from home",
+  "Meals per week",
+  binwidth = 1
+)
+
+# Insecticide use
+p4 <- plot_cat(
+  toPlot, "pesticide_use",
+  "Insecticide use"
+)
+
+# Herbicide use
+p5 <- plot_cat(
+  toPlot, "herbicides_use",
+  "Herbicide use"
+)
+
+# Sleep duration
+p6 <- plot_hist(
+  toPlot, "sleep_hours",
+  "Sleep duration",
+  "Hours per night",
+  binwidth = 0.5
+)
+
+# Convert sedentary minutes to hours for plotting
+toPlot$sedentary_hours <- toPlot$sedetary_activity / 60
+
+p7 <- plot_hist(
+  toPlot, "sedentary_hours",
+  "Sedentary time",
+  "Hours per day",
+  binwidth = 1
+)
+
+# Dietary supplements
+p8 <- plot_hist(
+  toPlot, "num_supplements",
+  "Dietary supplements",
+  "Number of supplements",
+  binwidth = 1
+)
+```
+
+```{r, fig.width=10}
+wrap_plots(
+  p1, p2, p3, p4,
+  p5, p6, p7, p8,
+  ncol = 4
+) +
+  plot_annotation(
+    title = "Distribution of extended model predictors",
+    subtitle = paste0(
+      "Final cohort: ",
+      format(nrow(toPlot), big.mark = ","),
+      " observations"
+    ),
+    theme = theme(
+      plot.title = element_text(
+        face = "bold", size = 13
+      ),
+      plot.subtitle = element_text(size = 10)
+    )
+  ) &
+  theme(
+    plot.tag = element_text(
+      face = "bold", size = 10
+    )
+  )
 ```
 
 ```{r}
@@ -245,8 +516,11 @@ round(exp(coef(optimal_model)),2)
 round(exp(confint(optimal_model)),2)
 ```
 
+## Model diagnostics
 
-```{r, fig.width=10, fig.height=6}
+### Deviance residuals plot
+
+```{r, fig.width=6, fig.height=4}
 plot(predict(optimal_model, type = "response"),
      residuals(optimal_model, type = "deviance"),
      col = scales::alpha(c("blue", "red"), 0.25)[merged_data_clean$y],
@@ -281,7 +555,8 @@ ggplot(toPlot, aes(x = age_10, y = pred, color = college_education)) +
   theme_minimal(base_size = 14)
 ```
 
-```{r, fig.width=8, fig.height=6}
+### Leverage values
+```{r, fig.width=4, fig.height=3.5}
 plot(hatvalues(optimal_model), ylab = "Leverage", pch = 19, xlab = "")
 abline(h = 2 * mean(hatvalues(optimal_model)), col = "red", lty = 2)
 ```
@@ -294,6 +569,7 @@ sum(hatvalues(optimal_model) > 2 * mean(hatvalues(optimal_model)))
 751 / 6563 * 100
 ```
 
+### Cook's distance
 ```{r}
 n <- nrow(merged_data_clean)
 cooks_d <- cooks.distance(optimal_model)
@@ -317,7 +593,7 @@ arbitrary_thresh <- 4/n
 ```
 
 
-```{r, fig.width=8, fig.height=6}
+```{r, fig.width=4, fig.height=3.5}
 plot(cooks_d, ylab = "Cook's distance", pch = 19, col = rgb(0, 0, 0, 0.3), xlab="")
 abline(h = threshold_f, col = "red", lty = 2)
 abline(h = arbitrary_thresh, col = "darkgrey", lty = 2)
@@ -332,7 +608,71 @@ length(intersect(names(hatvalues(optimal_model)[hatvalues(optimal_model) > 2 * m
           names(cooks.distance(optimal_model)[cooks.distance(optimal_model) > (4/n)])))
 ```
 
-```{r, fig.width=8, fig.height=8}
+### VIF
+
+```{r}
+vif_extended <- vif(extended_model)
+vif_optimal <- vif(optimal_model)
+
+round(vif_extended, 3)
+round(vif_optimal, 3)
+```
+
+```{r}
+
+extract_vif <- function(model) {
+  v <- car::vif(model)
+
+  if (is.matrix(v)) {
+    data.frame(
+      Predictor = rownames(v),
+      Df = v[, "Df"],
+      Adjusted_GVIF = v[, 3]
+    )
+  } else {
+    data.frame(
+      Predictor = names(v),
+      Df = 1,
+      Adjusted_GVIF = sqrt(v)
+    )
+  }
+}
+
+vif_table <- full_join(
+  extract_vif(extended_model) %>%
+    rename(Extended = Adjusted_GVIF),
+  extract_vif(optimal_model) %>%
+    rename(Optimized = Adjusted_GVIF),
+  by = c("Predictor", "Df")
+) %>%
+  mutate(
+    across(c(Extended, Optimized), ~ round(.x, 3))
+  )
+
+write.csv(
+  vif_table,
+  "VIF_model_comparison.csv",
+  row.names = FALSE
+)
+```
+
+```{r}
+vif_table %>% arrange(desc(Extended))
+```
+
+```{r}
+range(vif_table$Extended, na.rm = TRUE)
+range(vif_table$Optimized, na.rm = TRUE)
+
+max(vif_table$Extended, na.rm = TRUE)
+max(vif_table$Optimized, na.rm = TRUE)
+```
+
+
+
+## Model performance
+### AUC
+```{r, fig.width=4, fig.height=4}
 roc_baseline <- roc(merged_data_clean$y, predict(baseline_model, type = "response"))
 roc_extended <- roc(merged_data_clean$y, predict(extended_model, type = "response"))
 roc_optimal <- roc(merged_data_clean$y, predict(optimal_model, type = "response"))
@@ -345,9 +685,10 @@ legend("bottomright",
        legend = c(sprintf("Baseline model (AUC = %.3f)", as.numeric(auc(roc_baseline))),
                   sprintf("Extended model (AUC = %.3f)", as.numeric(auc(roc_extended))),
                   sprintf("Optimal model (AUC = %.3f)", as.numeric(auc(roc_optimal)))),
-       col = c("steelblue", "seagreen3", "firebrick"), lwd = 2, cex = 1.3)
+       col = c("steelblue", "seagreen3", "firebrick"), lwd = 1, cex = 0.7)
 ```
 
+### AUC with CV
 ```{r}
 k <- 5
 folds <- sample(rep(1:k, length.out = n))
@@ -386,13 +727,14 @@ cat(sprintf("Baseline model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_basel
 cat(sprintf("Extended model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_extended_cv), sd(auc_extended_cv)))
 cat(sprintf("Optimal model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_optimized_cv), sd(auc_optimized_cv)))
 ```
-
+### BIC metric
 ```{r}
 print(paste0("Baseline BIC: ", round(BIC(baseline_model),2)))
 print(paste0("Extended BIC: ", round(BIC(extended_model),2)))
 print(paste0("Optimal BIC: ", round(BIC(optimal_model),2)))
 ```
 
+### Pseudo R-squared
 ```{r}
 # Pseudo R2 baseline
 p <- length(coef(baseline_model))
@@ -425,3 +767,121 @@ dev.null <- optimal_model$null.deviance
 # Proportion of explained deviance (pseudo-R^2)
 1 - (dev.mod / (n - p)) / (dev.null / (n - 1))
 ```
+
+## Weighted LR
+
+```{r}
+merged_data_clean_psu <- merged_data_clean %>% rownames_to_column("SEQN") %>% 
+  merge(df_demo %>% select(SEQN, SDMVPSU, SDMVSTRA, WTMECPRP), by = "SEQN") %>%
+  column_to_rownames("SEQN")
+```
+
+
+```{r}
+nhanes_design <- svydesign(
+  ids = ~SDMVPSU,
+  strata = ~SDMVSTRA,
+  weights = ~WTMECPRP,
+  nest = TRUE,
+  data = merged_data_clean_psu
+)
+```
+
+
+```{r}
+optimal_model_svy <- svyglm(
+  formula(optimal_model),
+  design = nhanes_design,
+  family = quasibinomial()
+)
+```
+
+```{r}
+model_comparison <- data.frame(
+  Predictor = names(coef(optimal_model)),
+  OR_Unweighted = exp(coef(optimal_model)),
+  OR_Weighted = exp(coef(optimal_model_svy)),
+  CI_Lower = exp(confint(optimal_model_svy)[, 1]),
+  CI_Upper = exp(confint(optimal_model_svy)[, 2]),
+  P_Unweighted = coef(summary(optimal_model))[, 4],
+  P_Weighted = coef(summary(optimal_model_svy))[, 4]
+)
+
+model_comparison
+```
+
+```{r}
+write.csv(model_comparison, "psu_vs_regular_model.csv", quote = F, row.names = F)
+```
+
+## PSU balanced CV
+
+```{r}
+k <- 5
+
+# Unique PSU identifier
+psu_id <- interaction(
+  merged_data_clean_psu$SDMVSTRA,
+  merged_data_clean_psu$SDMVPSU,
+  drop = TRUE
+)
+
+# Unique sampling clusters
+unique_psu <- levels(psu_id)
+
+# Assign entire clusters to folds
+psu_folds <- sample(
+  rep(1:k, length.out = length(unique_psu))
+)
+
+# Assign participants to their cluster's fold
+folds <- psu_folds[
+  match(as.character(psu_id), unique_psu)
+]
+```
+
+```{r}
+table(folds)
+
+table(folds, merged_data_clean_psu$y)
+```
+
+```{r}
+
+auc_baseline_cv <- numeric(k)
+auc_extended_cv <- numeric(k)
+auc_optimized_cv <- numeric(k)
+
+for (i in 1:k) {
+  train <- merged_data_clean[folds != i, ]
+  test  <- merged_data_clean[folds == i, ]
+
+  model_1 <- glm(formula(baseline_model),
+             family = binomial(), data = train)
+  model_2 <- glm(formula(extended_model),
+             family = binomial(), data = train)
+  model_3 <- glm(formula(optimal_model),
+             family = binomial(), data = train)
+
+  auc_baseline_cv[i] <- as.numeric(auc(roc(test$y, predict(model_1, newdata = test, type = "response"))))
+  auc_extended_cv[i] <- as.numeric(auc(roc(test$y, predict(model_2, newdata = test, type = "response"))))
+  auc_optimized_cv[i] <- as.numeric(auc(roc(test$y, predict(model_3, newdata = test, type = "response"))))
+}
+```
+
+
+```{r, fig.width=7, fig.height=6}
+boxplot(auc_baseline_cv, auc_extended_cv, auc_optimized_cv,
+        names  = c("Baseline Model", "Extended Model", "Optimal Model"),
+        ylab   = "AUC (5-fold PSU-based CV)",
+        col    = c("steelblue", "seagreen3", "firebrick"),
+        cex.axis = 1.3, cex.lab = 1.3)
+```
+
+```{r}
+cat(sprintf("Baseline model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_baseline_cv), sd(auc_baseline_cv)))
+cat(sprintf("Extended model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_extended_cv), sd(auc_extended_cv)))
+cat(sprintf("Optimal model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_optimized_cv), sd(auc_optimized_cv)))
+```
+
+
