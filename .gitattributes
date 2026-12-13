@@ -1,0 +1,11 @@
+* text=auto
+*.R text eol=lf
+*.Rmd text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.csv text eol=lf
+*.xpt binary
+*.xlsx binary
+*.png binary
+*.pdf binary
+*.tiff binary

@@ -1,0 +1,72 @@
+{
+  "cleaning": {
+    "status": "passed",
+    "same_inputs_as_previous": true,
+    "candidate_n": 8206,
+    "complete_case_n": 8038,
+    "complete_case_cases": 1278
+  },
+  "nested_CV": {
+    "status": "passed",
+    "outer_folds": 5,
+    "inner_folds": 5,
+    "PSU_overlap": 0,
+    "max_AUC_difference": 3.8275733471593298e-08,
+    "max_log_loss_difference": 1.7007470987095985e-09,
+    "max_Brier_difference": 6.6018214506247119e-10
+  },
+  "final_LASSO": {
+    "status": "passed",
+    "maximum_coefficient_difference": 9.8496905748257646e-07,
+    "same_selected_factors": true,
+    "same_lambda_choices": true
+  },
+  "residual_checks": {
+    "status": "passed",
+    "n": 8038,
+    "scope": "Descriptive raw/Pearson/deviance residuals for the selected penalized binomial fit; no Gaussian normality test or post-selection significance claim."
+  },
+  "raw_files_unchanged": true,
+  "lecture_review": {
+    "date": "2026-11-12",
+    "status": "passed",
+    "sources": ["Lecture18_model_comparison.html", "Lecture19_CV.html", "Lecture20_modelselection.pdf"],
+    "cleaning_rules_changed": false,
+    "primary_lambda_grid_changed": false,
+    "additions": ["Included/excluded summaries", "Existing outer-fold factor/contrast retention", "Held-out classification and mean binomial deviance", "Signed deviance residuals"],
+    "additional_random_partitions_executed": true
+  },
+  "repeated_nested_CV": {
+    "status": "passed",
+    "planned_repeats": 20,
+    "completed_repeats": 20,
+    "new_unique_outer_partitions": 20,
+    "original_partition_reused": false,
+    "outer_training_fits": 100,
+    "inner_training_paths": 500,
+    "scored_rules": 2,
+    "cohort_n": 8038,
+    "PSUs": 49,
+    "cases": 1278,
+    "heldout_predictions_per_rule_per_repeat": 8038,
+    "total_saved_predictions": 321520,
+    "outer_or_inner_PSU_overlap": 0,
+    "all_observed_outcomes_weights_preserved": true,
+    "preprocessing_rows_audited": 7200,
+    "maximum_outer_fit_KKT": 1.5722267247765716e-08,
+    "maximum_raw_coefficient_prediction_error": 3.3306690738754696e-16,
+    "manifest_id": "0c69e5adaf8a307c9227218751668acf",
+    "original_fit_and_lambda_rules_unchanged": true,
+    "uncertainty": "SD/range across dependent data partitions, not population confidence intervals",
+    "selection": "Descriptive coefficient/group retention; not significance or formal stability selection"
+  },
+  "scope": "Data cleaning and weighted LASSO logistic regression only.",
+  "R_version": "R version 4.6.1 (2026-06-24 ucrt)",
+  "package_versions": {
+    "foreign": "0.8.91",
+    "glmnet": "5.2",
+    "jsonlite": "2.0.0"
+  },
+  "script_md5": "d0f3899ad3ba7e32910e7386ddee522b",
+  "status": "passed"
+}

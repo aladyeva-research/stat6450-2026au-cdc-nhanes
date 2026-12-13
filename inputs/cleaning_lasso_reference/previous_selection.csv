@@ -1,0 +1,3 @@
+"method","features","status","AIC","BIC","parameters","KKT_max","iterations","penalty"
+"LASSO_minimum","BMI_5 | age_10 | female | race | education","",NA,NA,NA,1.50482188678285e-08,22,0.001
+"LASSO_one_se","BMI_5 | age_10 | education","",NA,NA,NA,7.79531868916328e-09,11,0.0215443469003188

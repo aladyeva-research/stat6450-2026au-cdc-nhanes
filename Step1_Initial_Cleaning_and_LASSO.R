@@ -1,11 +1,11 @@
 # NHANES: DATA CLEANING AND LASSO FEATURE SELECTION
-# Plain R script, exported November 15, 2026.
+# Plain R script for data cleaning and LASSO feature selection.
 #
-# Use the data/raw/ and inputs/ folders from the earlier project handoff ZIP.
-# Put these .R files in that extracted project folder, set it as your working
+# The required public raw files and verification inputs are included in this repository.
+# Put these .R files in the repository root, set it as your working
 # directory, then run:
 #   source("setup_nhanes_R.R")
-#   source("NHANES_Cleaning_LASSO.R")
+#   source("Step1_Initial_Cleaning_and_LASSO.R")
 # No Rmd, Knit, knitr, rmarkdown or Pandoc is required.
 # Results go to results/cleaning_lasso_R/ by default.
 # Optional overrides, set before sourcing this script:
@@ -32,7 +32,7 @@ source_files<-unlist(lapply(sys.frames(),function(frame) {
 script_candidates<-c(sub("^--file=","",script_args),source_files)
 script_candidates<-script_candidates[!is.na(script_candidates)&nzchar(script_candidates)]
 script_candidates<-script_candidates[file.exists(script_candidates)]
-script_file<-script_candidates[basename(script_candidates)=="NHANES_Cleaning_LASSO.R"]
+script_file<-script_candidates[basename(script_candidates)=="Step1_Initial_Cleaning_and_LASSO.R"]
 script_file<-if(length(script_file))normalizePath(tail(script_file,1),winslash="/")else character()
 project_candidates<-unique(c(getOption("nhanes.project_dir"),getwd(),
   file.path(getwd(),"nhanes-project","diabetes"),unlist(lapply(script_candidates,document_dir))))
@@ -40,7 +40,7 @@ project_candidates<-project_candidates[
   file.exists(file.path(project_candidates,"data/raw/P_DEMO.xpt")) &
   dir.exists(file.path(project_candidates,"inputs/cleaning_lasso_reference"))]
 if(!length(project_candidates))stop(
-  "Set the working directory to your existing NHANES project folder containing data/raw/ and inputs/cleaning_lasso_reference/. These input folders are in the earlier handoff ZIP.",
+  "Set the working directory to your existing NHANES project folder containing data/raw/ and inputs/cleaning_lasso_reference/. These input folders are included in the repository.",
   call.=FALSE)
 project<-normalizePath(project_candidates[1],winslash="/",mustWork=TRUE)
 

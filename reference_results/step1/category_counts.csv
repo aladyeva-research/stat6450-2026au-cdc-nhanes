@@ -1,0 +1,14 @@
+"variable","code","candidate_n","complete_case_n","complete_case_cases","complete_case_noncases"
+"female",0,3998,3912,692,3220
+"female",1,4208,4126,586,3540
+"race",1,948,929,164,765
+"race",2,850,822,127,695
+"race",3,2845,2802,407,2395
+"race",4,2189,2136,369,1767
+"race",6,975,963,143,820
+"race",7,399,386,68,318
+"education",1,647,619,163,456
+"education",2,908,880,165,715
+"education",3,1990,1954,320,1634
+"education",4,2661,2624,407,2217
+"education",5,1988,1961,223,1738

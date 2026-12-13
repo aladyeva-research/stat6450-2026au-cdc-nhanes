@@ -1,0 +1,29 @@
+[
+  {
+    "file": "P_BMX.xpt",
+    "release": "NHANES 2017-March 2020 pre-pandemic",
+    "source_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_BMX.xpt",
+    "documentation_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_BMX.htm",
+    "bytes": 2520640,
+    "md5": "62ff0ed76b35124059ddf97af4510310",
+    "sha256": "7038d0da3169420a4a3cbaec09ac586a701b38e1c7b925431b60e13ac24fed66"
+  },
+  {
+    "file": "P_DEMO.xpt",
+    "release": "NHANES 2017-March 2020 pre-pandemic",
+    "source_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DEMO.xpt",
+    "documentation_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DEMO.htm",
+    "bytes": 3614720,
+    "md5": "850382076eca1bef83b681d721c8362d",
+    "sha256": "2e46c6c26bf77cd8989f64011ace12cbf42c0f3e03414eb59acc5328c8f87913"
+  },
+  {
+    "file": "P_DIQ.xpt",
+    "release": "NHANES 2017-March 2020 pre-pandemic",
+    "source_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DIQ.xpt",
+    "documentation_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DIQ.htm",
+    "bytes": 3361520,
+    "md5": "f9cb20f47d64483b8583f47075be21e8",
+    "sha256": "79153f799fc2171792771c4aa250029c62807f14915f1f81405b03233b1e5ae3"
+  }
+]

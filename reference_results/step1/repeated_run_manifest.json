@@ -1,0 +1,78 @@
+{
+  "method": "Repeated nested PSU-grouped weighted LASSO logistic regression",
+  "repeats": 20,
+  "outer_folds": 5,
+  "inner_folds": 5,
+  "base_seed": 64512000,
+  "data_md5": "7695dcda2847f7bbf813be2cb70efc88",
+  "function_md5": "6a84601efd8b52bdde0b294b78716975",
+  "lambda_grid": [
+    0.0001,
+    0.00021544346900318845,
+    0.00046415888336127773,
+    0.001,
+    0.0021544346900318821,
+    0.0046415888336127772,
+    0.01,
+    0.021544346900318822,
+    0.046415888336127774,
+    0.10000000000000001,
+    0.21544346900318823,
+    0.46415888336127775,
+    1
+  ],
+  "formula": "y ~ BMI_5 + age_10 + female + race + education",
+  "predictors": [
+    "BMI_5",
+    "age_10",
+    "female",
+    "race",
+    "education"
+  ],
+  "selection_tolerance": 9.9999999999999995e-07,
+  "factor_levels": {
+    "female": ["0", "1"],
+    "race": ["1", "2", "3", "4", "6", "7"],
+    "education": ["1", "2", "3", "4", "5"]
+  },
+  "matrix_columns": [
+    "BMI_5",
+    "age_10",
+    "female_1.0",
+    "race_2.0",
+    "race_3.0",
+    "race_4.0",
+    "race_6.0",
+    "race_7.0",
+    "education_2.0",
+    "education_3.0",
+    "education_4.0",
+    "education_5.0"
+  ],
+  "matrix_owners": [
+    "BMI_5",
+    "age_10",
+    "female",
+    "race",
+    "race",
+    "race",
+    "race",
+    "race",
+    "education",
+    "education",
+    "education",
+    "education"
+  ],
+  "glmnet_control": {
+    "thresh": 1e-14,
+    "maxit": 1000000
+  },
+  "glmnet_version": "5.2",
+  "R_version": "R version 4.6.1 (2026-06-24 ucrt)",
+  "splitting": "Random PSU order; greedy balance by participant count; random ties; outcomes unused",
+  "preprocessing": "Weighted means/SDs fitted separately on every training sample",
+  "tuning": "Mean of five inner weighted log losses; minimum and one-SE rules, as in original analysis",
+  "outer_seed_rule": "base_seed + repeat_id",
+  "inner_seed_rule": "base_seed + 1000*repeat_id + outer_fold",
+  "interpretation": "Repeated partitions of the same cohort, not independent cohorts or significance tests"
+}

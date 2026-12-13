@@ -1,4 +1,4 @@
-# Install the three packages needed by NHANES_Cleaning_LASSO.R.
+# Install the three packages needed by Step1_Initial_Cleaning_and_LASSO.R.
 # Run from the existing project folder containing data/raw/ and inputs/.
 # Packages are installed in that project's .r-library, not system-wide.
 # Locate the existing project by its input folders, without requiring an Rmd.
@@ -12,7 +12,7 @@ source_files<-unlist(lapply(sys.frames(),function(frame) {
 script_candidates<-c(sub("^--file=","",script_args),source_files)
 script_candidates<-script_candidates[!is.na(script_candidates)&nzchar(script_candidates)]
 script_candidates<-script_candidates[file.exists(script_candidates)]
-script_file<-script_candidates[basename(script_candidates)=="NHANES_Cleaning_LASSO.R"]
+script_file<-script_candidates[basename(script_candidates)=="Step1_Initial_Cleaning_and_LASSO.R"]
 script_file<-if(length(script_file))normalizePath(tail(script_file,1),winslash="/")else character()
 project_candidates<-unique(c(getOption("nhanes.project_dir"),getwd(),
   file.path(getwd(),"nhanes-project","diabetes"),unlist(lapply(script_candidates,document_dir))))
@@ -20,7 +20,7 @@ project_candidates<-project_candidates[
   file.exists(file.path(project_candidates,"data/raw/P_DEMO.xpt")) &
   dir.exists(file.path(project_candidates,"inputs/cleaning_lasso_reference"))]
 if(!length(project_candidates))stop(
-  "Set the working directory to your existing NHANES project folder containing data/raw/ and inputs/cleaning_lasso_reference/. These input folders are in the earlier handoff ZIP.",
+  "Set the working directory to your existing NHANES project folder containing data/raw/ and inputs/cleaning_lasso_reference/. These input folders are included in the repository.",
   call.=FALSE)
 project<-normalizePath(project_candidates[1],winslash="/",mustWork=TRUE)
 

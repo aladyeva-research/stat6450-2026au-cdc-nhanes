@@ -1,0 +1,9 @@
+.r-library/
+.Rproj.user/
+.Rhistory
+.RData
+.DS_Store
+Thumbs.db
+results/
+*.Rout
+*.log

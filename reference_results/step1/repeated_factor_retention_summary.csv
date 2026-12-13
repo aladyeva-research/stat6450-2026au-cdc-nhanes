@@ -1,0 +1,11 @@
+"rule","factor","retained_fits","total_fits","retention_percent","minimum_repeat_percent","maximum_repeat_percent"
+"minimum","BMI_5",100,100,100,100,100
+"minimum","age_10",100,100,100,100,100
+"minimum","female",100,100,100,100,100
+"minimum","race",100,100,100,100,100
+"minimum","education",100,100,100,100,100
+"one_se","BMI_5",100,100,100,100,100
+"one_se","age_10",100,100,100,100,100
+"one_se","female",65,100,65,20,100
+"one_se","race",46,100,46,0,100
+"one_se","education",89,100,89,60,100

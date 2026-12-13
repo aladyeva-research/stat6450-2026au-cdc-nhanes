@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "run_date": "2026-12-13",
+  "scope": "Step1 data cleaning, weighted logistic LASSO, repeated nested validation, and descriptive report figures",
+  "clean_folder_with_bundled_inputs": true,
+  "installed_R_packages_used": true,
+  "cohort_n": 8038,
+  "diabetes_cases": 1278,
+  "candidate_columns": 12,
+  "minimum_loss_lambda": 0.001,
+  "minimum_loss_nonzero_columns": 10,
+  "nested_repeats": 20,
+  "outer_training_fits_per_rule": 100,
+  "inner_training_paths": 500,
+  "PSU_overlap": 0,
+  "group_retention_matches_report": true,
+  "descriptive_figure_scripts_executed": 5,
+  "image_previews_visually_checked": 8,
+  "SVG_and_PDF_text_checks": "passed",
+  "Step2_modified": false
+}
