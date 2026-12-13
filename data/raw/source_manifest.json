@@ -25,5 +25,50 @@
     "bytes": 3361520,
     "md5": "f9cb20f47d64483b8583f47075be21e8",
     "sha256": "79153f799fc2171792771c4aa250029c62807f14915f1f81405b03233b1e5ae3"
+  },
+  {
+    "file": "P_DBQ.xpt",
+    "release": "NHANES 2017-March 2020 pre-pandemic",
+    "source_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DBQ.xpt",
+    "documentation_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DBQ.htm",
+    "bytes": 5733280,
+    "md5": "79cfedc2c8b208dd7df23e0d3bf287eb",
+    "sha256": "8753424c826ed41bff5525b91398ae52669707f4719c43ca01ce048b7892cca5"
+  },
+  {
+    "file": "P_DSQTOT.xpt",
+    "release": "NHANES 2017-March 2020 pre-pandemic",
+    "source_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DSQTOT.xpt",
+    "documentation_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DSQTOT.htm",
+    "bytes": 4860960,
+    "md5": "a2952f9efea5203d37e6fecfc629a46c",
+    "sha256": "777f5f4681c887c6cc0caae9130cda317794050cdd3d11f6545207276ed75138"
+  },
+  {
+    "file": "P_PAQ.xpt",
+    "release": "NHANES 2017-March 2020 pre-pandemic",
+    "source_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_PAQ.xpt",
+    "documentation_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_PAQ.htm",
+    "bytes": 1321440,
+    "md5": "b1eb60134ffc6f208b2dec63560f74b5",
+    "sha256": "d0e13cebf96181949e983ab58d14c58689e801e8711d366d2b5daab3c7b9ee65"
+  },
+  {
+    "file": "P_PUQMEC.xpt",
+    "release": "NHANES 2017-March 2020 pre-pandemic",
+    "source_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_PUQMEC.xpt",
+    "documentation_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_PUQMEC.htm",
+    "bytes": 294000,
+    "md5": "8ac7b1a05752d2f16998312b2c95a900",
+    "sha256": "94e3cd4d6d742357701b95126e1f5c28e31bcb277622d9ed4ad186258b435767"
+  },
+  {
+    "file": "P_SLQ.xpt",
+    "release": "NHANES 2017-March 2020 pre-pandemic",
+    "source_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_SLQ.xpt",
+    "documentation_url": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_SLQ.htm",
+    "bytes": 777200,
+    "md5": "ab9c87fed7098f2c8871fc6b46a2fe38",
+    "sha256": "6eb2495efaefddbebe9b39cf2f1fe8d8ce904d80addc1c5da62540921461ae2b"
   }
 ]

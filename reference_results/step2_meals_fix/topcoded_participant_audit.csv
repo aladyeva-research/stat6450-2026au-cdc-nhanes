@@ -1,0 +1,3 @@
+"SEQN","diabetes","meals_response","missing_other_predictors","retained_after_all_predictors"
+110021,0,">21 meals/week","PUQ100; PUQ110",FALSE
+123220,0,">21 meals/week","INDFMPIR",FALSE

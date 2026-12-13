@@ -42,7 +42,7 @@ Use the default **20-repeat run** to reproduce the reported selection-stability 
 | `figures/` | R source for the five descriptive figures; see its README |
 | `reference_results/step1/` | Selected output tables and verification from the tested full run |
 
-`Step2_Model_Optimization.Rmd` and its saved HTML are the separate final-modeling stage. `run_step1.R` does not execute that notebook. Its additional raw components and working-directory setup are outside this Step1 package.
+`Step2_Model_Optimization.Rmd` is the separate final-modeling stage. Its five additional raw files are now included and paths use this repository. `run_step1.R` does not execute it. The historical HTML is superseded for cleaning and missingness by the correction report below; its numerical models remain valid because final model data are identical.
 
 ## Expected Step1 results
 
@@ -102,3 +102,19 @@ Generated results, local R libraries, and checkpoints are ignored by Git. Select
 The raw files are unmodified, publicly released CDC data from the combined 2017–March 2020 pre-pandemic release. See the [NHANES website](https://wwwn.cdc.gov/nchs/nhanes/default.aspx), [demographics documentation](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DEMO.htm), [diabetes documentation](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DIQ.htm), and [body-measurement documentation](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_BMX.htm). Source URLs and checksums are in `data/raw/source_manifest.json`.
 
 Method references: [Friedman, Hastie & Tibshirani (2010), glmnet](https://doi.org/10.18637/jss.v033.i01) and [Varma & Simon (2006), validation of model selection](https://doi.org/10.1186/1471-2105-7-91).
+
+## Step2 meals-away correction (13 December 2026)
+
+The [CDC P_DBQ codebook](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DBQ.htm#DBD895) defines `DBD895 = 5555` as **more than 21 meals per week**, a valid open-ended response. Only `7777` (refused), `9999` (do not know), and genuinely missing responses are missing. The previous `>=22` rule incorrectly discarded `5555`.
+
+The corrected notebook uses `step2_meals_coding.R`, preserving 5555 as a code, not an exact meal count. A guard stops numerical modeling if an open-ended response survives complete-case filtering, requiring explicit categorical or censored treatment.
+
+There are seven such responses in the original file, two among the 8,038 Step1 complete cases, and none in the final Step2 cohort. One lacks both pesticide-use responses; the other lacks income. Meal missingness changes from **15 to 13** among the 8,038 baseline participants. Final membership remains **6,563 participants, including 1,043 diabetes cases**. Model inputs, likelihood-based AIC/BIC, coefficients, survey-adjusted odds ratios, influence counts, and paired validation results are unchanged. Step1 cleaning and LASSO results are unchanged.
+
+```sh
+Rscript render_step2_meals_check.R
+```
+
+This checks/installs `foreign`, `survey`, `jsonlite`, `knitr`, and `rmarkdown`; rendering also needs Pandoc (bundled with RStudio). It independently rebuilds cohorts from all eight original CDC files, compares rules, refits baseline/extended/AIC-selected models and survey estimates, and performs a paired fixed-seed PSU validation check. The new folds verify equality under this correction; they do not reconstruct the historical notebook's RNG state or replace selection-inside-training validation. The extra raw files are `P_DBQ`, `P_PUQMEC`, `P_SLQ`, `P_PAQ`, and `P_DSQTOT`; sources and checksums are in the manifest.
+
+See [current correction source](Step2_Meals_Coding_Check.Rmd), [executed correction report](Step2_Meals_Coding_Check.html), and `reference_results/step2_meals_fix/` for verified tables and corrected Figure 3. Generated outputs go to `results/step2_meals_fix/`. The original full notebook requires its listed plotting dependencies and Step1 outputs; the lean correction report does not rerun Step1 LASSO. The historical Step2 HTML was not fully re-knitted; its cleaning and missingness figure are superseded by the correction report.

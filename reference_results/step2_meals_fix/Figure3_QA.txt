@@ -1,0 +1,5 @@
+Panel A: 8,038 baseline participants; dots mark variables in a missingness intersection, not individual participants.
+The 10 most frequent nonempty missingness patterns are shown. The 6,563 complete cases have no missing values in these fields and are not a missingness intersection.
+Marginal missing-response counts include all baseline participants. Meals code 5555 is valid; only refusal/unknown/genuine missingness is counted as missing.
+Panel B: Pearson correlations among the final 6,563 participants. These model data are unchanged by the coding correction.
+Counts are unweighted. No hypothesis tests or confidence intervals are added to this descriptive figure.

@@ -6,12 +6,14 @@ output:
 ---
 
 ```{r}
-setwd('/Users/aladyeva.e/Library/CloudStorage/GoogleDrive-aladyeva.ekaterina@gmail.com/My Drive/OSU/PhD/Classes/STAT6450/Project/NHANES')
+# Knit from this repository; interactive chunks require its root as the working directory.
+stopifnot(file.exists("./data/raw/P_DEMO.xpt"))
+source("./step2_meals_coding.R")
 ```
 
 ```{r}
 suppressPackageStartupMessages({
-  library(foreign)  
+  library(foreign)
   library(dplyr)
   library(ggplot2)
   library(naniar)
@@ -89,12 +91,12 @@ plot_cat <- function(data, var, title) {
 
 
 ```{r}
-df_demo <- read.xport("./raw_data/P_DEMO.xpt") %>% 
-  select(SEQN, RIDAGEYR, INDFMPIR, SDMVPSU, SDMVSTRA, WTMECPRP) 
-df_diq <- read.xport("./raw_data/P_DIQ.xpt") %>%
-  select(SEQN, DIQ010, DID040) %>% 
+df_demo <- read.xport("./data/raw/P_DEMO.xpt") %>%
+  select(SEQN, RIDAGEYR, INDFMPIR, SDMVPSU, SDMVSTRA, WTMECPRP)
+df_diq <- read.xport("./data/raw/P_DIQ.xpt") %>%
+  select(SEQN, DIQ010, DID040) %>%
   filter((!is.na(DID040)) & (DID040 <= 80))
-#df_demo <- read.xport("./raw_data/")
+#df_demo <- read.xport("./data/raw/")
 ```
 
 ```{r}
@@ -112,8 +114,8 @@ merged_data$young_diabetes <- merged_data$DID040 < 14
 ```
 
 ```{r}
-ggplot(merged_data %>% filter(DIQ010 == 1), 
-       aes(x = RIDAGEYR, y = DID040, color = young_diabetes)) + 
+ggplot(merged_data %>% filter(DIQ010 == 1),
+       aes(x = RIDAGEYR, y = DID040, color = young_diabetes)) +
   geom_point() + theme_minimal()
 ```
 
@@ -122,7 +124,9 @@ table((merged_data %>% filter(DIQ010 == 1))$young_diabetes, useNA = "ifany")
 ```
 
 ```{r}
-baseline_data <- read.csv("./data/NHANES_Diabetes_Cleaned.csv") %>% select(SEQN, y, BMI_5, age_10, female, race, education)
+step1_csv <- "./results/cleaning_lasso_R/cleaned_diabetes_complete_cases.csv"
+if (!file.exists(step1_csv)) stop("Run run_step1.R first to generate the baseline cohort.")
+baseline_data <- read.csv(step1_csv) %>% select(SEQN, y, BMI_5, age_10, female, race, education)
 ```
 
 ```{r}
@@ -133,13 +137,13 @@ table(baseline_data$y)
 ```{r}
 baseline_data$y <- factor(baseline_data$y, levels = c(0, 1), labels = c("No Diabetes", "Has Diabetes"))
 baseline_data$female <- factor(baseline_data$female, levels = c(0, 1), labels = c("Male", "Female"))
-baseline_data$race <- factor(baseline_data$race, levels = c(1, 2, 3, 4, 6, 7), 
+baseline_data$race <- factor(baseline_data$race, levels = c(1, 2, 3, 4, 6, 7),
                              labels = c("Mexican American", "other Hispanic",
-                                        "non-Hispanic White", "non-Hispanic Black", 
+                                        "non-Hispanic White", "non-Hispanic Black",
                                         "non-Hispanic Asian", "other/multiracial"))
-baseline_data$education <- factor(baseline_data$education, levels = c(1, 2, 3, 4, 5), 
+baseline_data$education <- factor(baseline_data$education, levels = c(1, 2, 3, 4, 5),
                              labels = c("<9th grade", "9-11th grade",
-                                        "high school/GED", "some college/AA", 
+                                        "high school/GED", "some college/AA",
                                         "college graduate+"))
 
 baseline_data$college_education <- as.numeric(if_else(baseline_data$education == "college graduate+", 1, 0))
@@ -161,26 +165,27 @@ summary(baseline_model)
 ```
 
 ```{r}
-df_dbq <- read.xport("./raw_data/P_DBQ.xpt") %>% 
+df_dbq <- read.xport("./data/raw/P_DBQ.xpt") %>%
   select(SEQN, DBQ700, DBD895) %>%
   mutate(DBQ700 = if_else(DBQ700 >= 7, NA, DBQ700),
-         DBD895 = if_else(DBD895 >= 22, NA, DBD895))
+         # 5555 is a valid open-ended response (>21), retained through cleaning.
+         DBD895 = clean_meals_away(DBD895))
   #filter(!is.na(DBQ700) & DBQ700<7) %>%
-  #filter(!is.na(DBD895) & DBD895<22)
-df_puqmec <- read.xport("./raw_data/P_PUQMEC.xpt") %>% 
+  # Codes 7777/9999 are missing; the valid code 5555 is not a missing response.
+df_puqmec <- read.xport("./data/raw/P_PUQMEC.xpt") %>%
   select(SEQN, PUQ100, PUQ110) %>%
   mutate(PUQ100 = if_else(!(PUQ100 %in% c(1,2)), NA, PUQ100),
          PUQ110 = if_else(!(PUQ110 %in% c(1,2)), NA, PUQ110))
   #filter(PUQ100 %in% c(1,2) & PUQ110 %in% c(1,2))
-df_slq <- read.xport("./raw_data/P_SLQ.xpt") %>% 
-  select(SEQN, SLD012) %>% 
+df_slq <- read.xport("./data/raw/P_SLQ.xpt") %>%
+  select(SEQN, SLD012) %>%
   mutate(SLD012 = if_else((SLD012 < 2) | (SLD012 > 14), NA, SLD012))
   #filter(!is.na(SLD012)) %>% filter(SLD012 >= 2 & SLD012 <= 14)
-df_paq <- read.xport("./raw_data/P_PAQ.xpt") %>% 
+df_paq <- read.xport("./data/raw/P_PAQ.xpt") %>%
   select(SEQN, PAD680) %>%
   mutate(PAD680 = if_else(PAD680 >= 7777, NA, PAD680))
   #filter(!is.na(PAD680) & PAD680<7777)
-df_dsqtot <- read.xport("./raw_data/P_DSQTOT.xpt") %>% 
+df_dsqtot <- read.xport("./data/raw/P_DSQTOT.xpt") %>%
   select(SEQN, DSDCOUNT) %>%
   mutate(DSDCOUNT = if_else(DSDCOUNT >= 77, NA, DSDCOUNT))
   #filter(!is.na(DSDCOUNT) & DSDCOUNT<77)
@@ -188,15 +193,15 @@ df_dsqtot <- read.xport("./raw_data/P_DSQTOT.xpt") %>%
 
 
 ```{r}
-merged_data <- baseline_data %>% 
+merged_data <- baseline_data %>%
   merge(df_demo %>% select(SEQN, INDFMPIR), by = "SEQN") %>%
   #filter(!is.na(INDFMPIR)) %>%
-  merge(df_dbq, by = "SEQN") %>% 
+  merge(df_dbq, by = "SEQN") %>%
   merge(df_puqmec, by = "SEQN") %>%
   merge(df_slq, by = "SEQN") %>%
   merge(df_paq, by = "SEQN") %>%
   merge(df_dsqtot, by = "SEQN")
-``` 
+```
 
 ```{r}
 missing_values <- colSums(is.na(merged_data))
@@ -251,15 +256,18 @@ merged_data_clean <- merged_data %>% drop_na() %>%
          herbicides_use = PUQ110,
          sleep_hours = SLD012,
          sedetary_activity = PAD680,
-         num_supplements = DSDCOUNT) %>% 
+         num_supplements = DSDCOUNT) %>%
   select(-c(female,INDFMPIR,DBQ700,DBD895,PUQ100,PUQ110,SLD012,PAD680,DSDCOUNT,education)) %>%
   column_to_rownames("SEQN")
-merged_data_clean$healthy_diet <- factor(merged_data_clean$healthy_diet, levels = c(5, 4, 3, 2, 1), 
+merged_data_clean$healthy_diet <- factor(merged_data_clean$healthy_diet, levels = c(5, 4, 3, 2, 1),
                                          labels = c("Poor", "Fair", "Good", "Very Good", "Excellent"))
-merged_data_clean$pesticide_use <- factor(merged_data_clean$pesticide_use, levels = c(2, 1), 
+merged_data_clean$pesticide_use <- factor(merged_data_clean$pesticide_use, levels = c(2, 1),
                                          labels = c("No", "Yes"))
-merged_data_clean$herbicides_use <- factor(merged_data_clean$herbicides_use, levels = c(2, 1), 
+merged_data_clean$herbicides_use <- factor(merged_data_clean$herbicides_use, levels = c(2, 1),
                                          labels = c("No", "Yes"))
+# Both valid >21 baseline responses fail other complete-case criteria in this release.
+# Stop instead of using code 5555 as an exact count if a future cohort retains it.
+assert_exact_meal_counts(merged_data_clean$num_eating_out)
 ```
 
 ```{r}
@@ -311,7 +319,7 @@ p_upset <- wrap_elements(
     print(panel_a)
     )
   )
-      
+
 wrap_plots(
   p_upset,
   p_corr,
@@ -453,22 +461,22 @@ ggplot(merged_data_clean, aes(x = healthy_diet, fill = as.factor(y))) +
 
 
 ```{r}
-baseline_model <- glm(y ~ BMI_5 + age_10 + sex + race + college_education, 
-                      family = binomial(), 
+baseline_model <- glm(y ~ BMI_5 + age_10 + sex + race + college_education,
+                      family = binomial(),
                       data = merged_data_clean)
 summary(baseline_model)
 ```
 
 ```{r}
-extended_model <- glm(y ~ ., 
-                      family = binomial(), 
+extended_model <- glm(y ~ .,
+                      family = binomial(),
                       data = merged_data_clean)
 summary(extended_model)
 ```
 
 ```{r}
-optimal_search <- step(baseline_model, 
-                       scope = list(lower = formula(baseline_model), 
+optimal_search <- step(baseline_model,
+                       scope = list(lower = formula(baseline_model),
                                     upper = formula(extended_model)),
                        direction = "both")
 ```
@@ -490,7 +498,7 @@ formula(optimal_search)
 
 ```{r}
 optimal_model <- glm(formula(optimal_search),
-                      family = binomial(), 
+                      family = binomial(),
                       data = merged_data_clean)
 summary(optimal_model)
 
@@ -549,7 +557,7 @@ ggplot(toPlot, aes(x = age_10, y = pred, color = college_education)) +
   geom_point(alpha = 0.35, size = 2) +
   geom_smooth(method = "loess", se = TRUE, level = 0.95) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey40") +
-  labs(x = "Age (normalized)", y = "Predicted log-odds", 
+  labs(x = "Age (normalized)", y = "Predicted log-odds",
        color = "College Degree") +
   facet_wrap(~ race) +
   theme_minimal(base_size = 14)
@@ -581,9 +589,9 @@ threshold_f <- qf(0.5, df1 = p, df2 = n - p)
 toPlot <- data.frame(index = 1:n,
            cooks_distance = cooks_d)
 
-ggplot(toPlot, aes(x = index, y = cooks_distance)) + 
-  geom_point(alpha=0.3) + 
-  geom_hline(yintercept = threshold_f, 
+ggplot(toPlot, aes(x = index, y = cooks_distance)) +
+  geom_point(alpha=0.3) +
+  geom_hline(yintercept = threshold_f,
              color="red", linetype = "dashed") +
   theme_minimal()
 ```
@@ -771,7 +779,7 @@ dev.null <- optimal_model$null.deviance
 ## Weighted LR
 
 ```{r}
-merged_data_clean_psu <- merged_data_clean %>% rownames_to_column("SEQN") %>% 
+merged_data_clean_psu <- merged_data_clean %>% rownames_to_column("SEQN") %>%
   merge(df_demo %>% select(SEQN, SDMVPSU, SDMVSTRA, WTMECPRP), by = "SEQN") %>%
   column_to_rownames("SEQN")
 ```
@@ -883,5 +891,3 @@ cat(sprintf("Baseline model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_basel
 cat(sprintf("Extended model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_extended_cv), sd(auc_extended_cv)))
 cat(sprintf("Optimal model — mean CV AUC: %.3f  (SD: %.3f)\n", mean(auc_optimized_cv), sd(auc_optimized_cv)))
 ```
-
-

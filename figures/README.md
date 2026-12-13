@@ -25,3 +25,7 @@ Rscript figures/NHANES_Before_After_Centering.R results/cleaning_lasso_R/cleaned
 ```
 
 `examples/` contains previews from the full tested run. Regenerated figures and their source tables go under the selected `results/.../report_figures/` folder.
+
+### Corrected Step2 figure
+
+`Step2_Corrected_Missingness.R` is called by `verify_step2_meals_fix.R`. Panel A shows marginal missingness and the 10 most frequent missing-variable intersections among 8,038 baseline participants. Dots indicate variables missing together. Less frequent patterns are omitted from intersection bars but included in marginal counts. Panel B shows Pearson correlations among 6,563 complete cases. Counts are unweighted. The open-ended meal code 5555 is retained as valid. The script exports PNG, PDF, preview, source tables, and denominator/display notes.

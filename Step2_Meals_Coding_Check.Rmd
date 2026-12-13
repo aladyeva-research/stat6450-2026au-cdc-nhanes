@@ -1,0 +1,44 @@
+---
+title: "NHANES: verification of the meals-away coding correction"
+output:
+  html_document:
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo=FALSE,warning=FALSE,message=FALSE)
+options(nhanes.project_dir=normalizePath(getwd(),winslash="/"))
+source("verify_step2_meals_fix.R",encoding="UTF-8")
+```
+
+The [CDC codebook](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DBQ.htm#DBD895) defines `DBD895 = 5555` as **more than 21 meals per week**, a valid open-ended response. Codes 7777 and 9999 indicate refusal and do not know. The corrected code preserves 5555 through cleaning and excludes only refusal, unknown, or genuinely missing responses. A guard prevents treating 5555 as an exact numerical count in a model.
+
+Two of the seven raw top-coded respondents belong to the 8,038-person Step1 cohort. One has missing household pesticide-use responses; the other has missing income. Neither qualifies for the final complete-case model even after their valid meal responses are restored.
+
+```{r}
+knitr::kable(counts,caption="Cohort comparison before and after the coding correction")
+knitr::kable(audit,caption="Why the two valid top-coded baseline responses remain outside the final model")
+knitr::kable(missingness,caption="Candidate-cohort missingness: only the meals-away count changes")
+```
+
+The final participants and model input values are identical under both rules. The baseline, extended, and AIC-selected binomial models were refitted under each rule, and the survey-adjusted model, diagnostic counts, and a paired PSU cross-validation check were compared. AIC and BIC use the maximized binomial likelihood, not a sum of squared errors.
+
+```{r}
+knitr::kable(fit_table,digits=6,caption="Refitted model comparison")
+knitr::kable(new_or,digits=6,caption="Survey-adjusted odds ratios after the correction; unchanged from the original-rule refit")
+knitr::kable(diagnostics,caption="Final-model diagnostic counts; unchanged")
+```
+
+The paired cross-validation check uses a new documented seed and the same PSU allocation under both cleaning rules, keeping each full-sample model formula fixed. It verifies that the coding correction has no effect on those predictions; it does not replace validation that repeats selection inside training folds or reconstruct the saved notebook's RNG state.
+
+```{r}
+knitr::kable(cv,digits=6,caption="Paired fixed-formula PSU validation check; both rules give identical AUCs")
+```
+
+The missingness figure is updated because the two valid meal responses are no longer counted as missing. Panel A uses all 8,038 baseline participants; the intersection dots identify variables missing together. Panel B uses the unchanged final sample of 6,563 participants. All displayed counts are unweighted.
+
+```{r, out.width="100%"}
+knitr::include_graphics(file.path(out,"Figure3_Corrected_Missingness.png"))
+```
+
+The Step1 cleaning and LASSO cohort and feature-selection results are unchanged. No claim that valid top-coded responses are missing or erroneous is needed, and no unsupported exact meal count is assigned to them.
