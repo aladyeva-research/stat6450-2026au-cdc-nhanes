@@ -65,8 +65,9 @@
   "package_versions": {
     "foreign": "0.8.91",
     "glmnet": "5.2",
-    "jsonlite": "2.0.0"
+    "jsonlite": "2.0.0",
+    "knitr": "1.52"
   },
-  "script_md5": "d0f3899ad3ba7e32910e7386ddee522b",
+  "Rmd_md5": "b9744ddcaa1f3c37c62080c1e11a651a",
   "status": "passed"
 }

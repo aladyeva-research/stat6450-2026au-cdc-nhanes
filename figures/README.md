@@ -10,7 +10,7 @@ Run `Rscript render_step1_figures.R` from the repository root after Step1. All f
 | `NHANES_Preselected_Predictor_Distributions.R` | Report's five-predictor distribution figure: raw age and BMI histograms with one dot per participant, plus categorical pies |
 | `NHANES_Before_After_Centering.R` | Original age/BMI and their centered/rescaled versions, with matched bin counts and participant dots |
 
-The LASSO tuning/ROC figure, residual dots, and repeated selection-stability figure are generated within `Step1_Initial_Cleaning_and_LASSO.R`. The script writes their CSV source tables alongside the images. The repeated-CV plot shows each repeat's held-out AUC as a dot; its mean lines and split variation are descriptive, not survey confidence intervals.
+The LASSO tuning/ROC figure, residual dots, and repeated selection-stability figure are generated within `Step1_Initial_Cleaning_and_LASSO.Rmd`. The script writes their CSV source tables alongside the images. The repeated-CV plot shows each repeat's held-out AUC as a dot; its mean lines and split variation are descriptive, not survey confidence intervals.
 
 Age 80 is the released **80-or-older** category. Descriptive percentages and histogram counts are **unweighted sample summaries**. Every complete-case participant contributes to the age and BMI dot strips; only vertical positions are jittered. The centering comparison keeps the observations and bin counts unchanged.
 

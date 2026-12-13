@@ -4,49 +4,54 @@ This repository includes a self-contained Step1 workflow for the STAT 6450 proje
 
 ## Run Step1
 
-Download this repository as a ZIP and extract it, or clone it. Install R, open a terminal in the extracted repository folder, and run:
+The two main notebooks follow the same naming pattern:
+
+- [Step1_Initial_Cleaning_and_LASSO.Rmd](Step1_Initial_Cleaning_and_LASSO.Rmd): data cleaning, weighted logistic LASSO, nested cross-validation, selection stability, and descriptive figure code.
+- [Step2_Model_Optimization.Rmd](Step2_Model_Optimization.Rmd): the separate final-modeling stage.
+
+The final Step1 notebook replaces the earlier plain `.R` analysis file. Its rendered output is [Step1_Initial_Cleaning_and_LASSO.html](Step1_Initial_Cleaning_and_LASSO.html).
+
+Download this repository as a ZIP and extract all folders, or clone it. In RStudio, set the working directory to the repository root, run the setup once, open the Step1 Rmd, and click **Knit**:
+
+```r
+source("setup_nhanes_R.R")
+```
+
+Or run the whole notebook from a terminal:
 
 ```sh
 Rscript run_step1.R
 ```
 
-The runner checks for and installs the R packages `foreign`, `glmnet`, and `jsonlite` in the repository's `.r-library/` folder, then runs the analysis and all five descriptive figure scripts. Package installation needs internet access the first time if those packages are missing. The input files are already included. No R Markdown, Knit, Pandoc, or machine-specific working-directory path is required for Step1. Figure exports require an R build with Cairo graphics support.
+The setup checks/installs `foreign`, `glmnet`, `jsonlite`, `knitr`, and `rmarkdown` in the repository's `.r-library/`. First-time installation needs internet if packages are missing. HTML rendering needs Pandoc, included with RStudio. Figure export needs Cairo support. All raw data, fold assignments, verification inputs, and five descriptive figure scripts are included. No machine-specific working-directory path is required.
 
-In RStudio, set the working directory to the repository root and run:
-
-```r
-source("run_step1.R")
-```
-
-A shorter execution check uses two repeats and writes to a separate output folder:
+The default run uses **20 repeats** and reproduces the reported selection-stability experiment. It saves verified checkpoints for resuming the same analysis. For a shorter execution check:
 
 ```sh
 Rscript run_step1.R --smoke
 ```
 
-Use the default **20-repeat run** to reproduce the reported selection-stability percentages. The two-repeat run checks execution only. A full run may take several minutes; it prints progress and saves checkpoints for resuming the same analysis.
+The smoke check uses two repeats and writes its outputs under `results/smoke_cleaning_lasso_R/`; those percentages do not reproduce the report's 20-repeat results.
 
 ## Included files
 
 | Path | Purpose |
 |---|---|
-| `Step1_Initial_Cleaning_and_LASSO.R` | Cleaning, coding, weighted logistic LASSO, nested validation, 20 repeated PSU splits, and LASSO plots |
-| `setup_nhanes_R.R` | Checks and installs the three R packages in a local library |
-| `run_step1.R` | Runs the complete Step1 analysis and descriptive figures |
-| `render_step1_figures.R` | Regenerates descriptive figures from existing Step1 CSV outputs |
-| `data/raw/P_DEMO.xpt` | Public demographics, weights, and survey design variables |
-| `data/raw/P_DIQ.xpt` | Public diabetes questionnaire |
-| `data/raw/P_BMX.xpt` | Public measured body measurements |
-| `data/raw/source_manifest.json` | Official source links, file sizes, and checksums |
-| `inputs/cleaning_lasso_reference/` | Saved fold assignments and verification tables needed by the original script |
-| `figures/` | R source for the five descriptive figures; see its README |
-| `reference_results/step1/` | Selected output tables and verification from the tested full run |
+| `Step1_Initial_Cleaning_and_LASSO.Rmd` | Final cleaning and LASSO analysis, with all analysis code included directly |
+| `Step1_Initial_Cleaning_and_LASSO.html` | Rendered notebook with code, output tables, and plots |
+| `setup_nhanes_R.R` | Checks/installs analysis and knitting packages |
+| `run_step1.R` | Knits Step1 with 20 repeats; optional two-repeat smoke check |
+| `render_step1_figures.R` | Regenerates five descriptive figures from Step1 CSV outputs |
+| `data/raw/` | Eight unmodified public CDC component files and source/checksum manifest; Step1 uses P_DEMO, P_DIQ, and P_BMX |
+| `inputs/cleaning_lasso_reference/` | Required fold assignments and reproduction checks |
+| `figures/` | R source for descriptive figures; see its README |
+| `reference_results/step1/` | Verified output tables and execution checks |
 
-`Step2_Model_Optimization.Rmd` is the separate final-modeling stage. Its five additional raw files are now included and paths use this repository. `run_step1.R` does not execute it. The historical HTML is superseded for cleaning and missingness by the correction report below; its numerical models remain valid because final model data are identical.
+`run_step1.R` executes only Step1. The saved original Step2 HTML is a historical snapshot for its cleaning and missingness graphic; see the meals-away correction report below. Its numerical models remain valid because final model inputs are unchanged.
 
 ## Expected Step1 results
 
-The script checks these counts as it rebuilds the data:
+The notebook checks these counts as it rebuilds the data:
 
 - 15,560 original demographic records; 14,300 with the required examination/weight information.
 - 8,457 eligible adults aged 20 years or older, not known to be pregnant.

@@ -1,6 +1,6 @@
 # Reproducibility inputs for Step1
 
-`cleaning_lasso_reference/` contains the seven CSV files used by the existing Step1 script:
+`cleaning_lasso_reference/` contains the seven CSV files used by the Step1 Rmd:
 
 - `raw_file_md5.csv`: checksums of the three unmodified CDC XPORT files.
 - `analysis_reference.csv`: saved derived variables and eligibility flags, aligned by respondent sequence number (SEQN), checked against the new raw-data rebuild.
@@ -9,4 +9,4 @@
 
 The raw files under `data/raw/` drive cleaning. The script constructs the model matrix and refits the models; the reference coefficients and predictions are not supplied to the optimizer. The 20-repeat stability experiment regenerates new PSU partitions from the recorded seeds and does not use the original fold ledger as its repeated split assignments.
 
-Keep this folder alongside the Step1 script when extracting or copying the project. No separate handoff ZIP is required.
+Keep this folder alongside the Step1 Rmd when extracting or copying the project. No separate handoff ZIP is required.

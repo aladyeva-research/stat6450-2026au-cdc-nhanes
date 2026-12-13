@@ -17,5 +17,11 @@
   "descriptive_figure_scripts_executed": 5,
   "image_previews_visually_checked": 8,
   "SVG_and_PDF_text_checks": "passed",
-  "Step2_modified": false
+  "Step2_modified": false,
+  "canonical_notebook": "Step1_Initial_Cleaning_and_LASSO.Rmd",
+  "rendered_notebook": "Step1_Initial_Cleaning_and_LASSO.html",
+  "rmd_full_knit_passed": true,
+  "validated_repeated_CV_checkpoints": 20,
+  "model_and_cleaning_blocks_unchanged": 14,
+  "old_plain_R_analysis_removed": true
 }

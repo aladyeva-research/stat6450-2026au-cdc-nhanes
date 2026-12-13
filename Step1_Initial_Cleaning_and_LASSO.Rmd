@@ -1,71 +1,75 @@
-# NHANES: DATA CLEANING AND LASSO FEATURE SELECTION
-# Plain R script for data cleaning and LASSO feature selection.
-#
-# The required public raw files and verification inputs are included in this repository.
-# Put these .R files in the repository root, set it as your working
-# directory, then run:
-#   source("setup_nhanes_R.R")
-#   source("Step1_Initial_Cleaning_and_LASSO.R")
-# No Rmd, Knit, knitr, rmarkdown or Pandoc is required.
-# Results go to results/cleaning_lasso_R/ by default.
-# Optional overrides, set before sourcing this script:
-#   nhanes_params <- list(repeated_cv_repeats=20,
-#                         output_dir="results/cleaning_lasso_R")
-#   options(nhanes.project_dir="C:/path/to/extracted/project")
-#
-# Outcome: existing self-reported diagnosed diabetes, DIQ010 1 versus 2.
-# Starting groups: BMI, age, sex, race/ethnicity and education.
-# Logistic LASSO tunes lambda using weighted log loss, not Gaussian SSE.
-# Selection frequencies are descriptive and do not establish significance.
-# Method references: doi:10.18637/jss.v033.i01 and doi:10.1186/1471-2105-7-91.
+---
+title: "Step 1: Initial Cleaning and LASSO"
+date: "2026-12-13"
+output:
+  html_document:
+    toc: true
+    code_folding: show
+    self_contained: true
+params:
+  output_dir: "results/cleaning_lasso_R"
+  repeated_cv_repeats: 20
+  repeated_cv_seed: 64512000
+  render_report_figures: true
+---
 
-# ---- setup ----
+This is the final notebook for **data cleaning and least absolute shrinkage and
+selection operator (LASSO) feature selection only**. It uses the public National
+Health and Nutrition Examination Survey (NHANES) 2017–March 2020 files.
+The outcome is existing self-reported diagnosed diabetes, not future diabetes
+risk or a confirmed diabetes subtype. Candidate groups are age, body mass index
+(BMI), sex, race/ethnicity, and education. Later predictor expansion and final
+model optimization belong to the separate modeling stage.
+
+Download and extract this repository, preserving its input folders. In RStudio, open this Rmd, run
+`source("setup_nhanes_R.R")` once, and click **Knit**. For terminal execution,
+run `Rscript run_step1.R` from this folder. All analysis code is included
+below; the figure scripts and original data are included in this repository.
+
+The default uses 20 nested cross-validation repeats, matching the reported
+stability experiment. Smaller repeat counts are execution checks and do not
+reproduce the report's selection percentages. The procedure saves checkpoints
+and verifies raw-file hashes, participant counts, fold separation, and fitting.
+
+# Setup
+
+```{r setup, include=FALSE}
 options(stringsAsFactors=FALSE,width=100)
-# Locate the existing project by its input folders, without requiring an Rmd.
-document_dir<-function(file) {
-  if(is.character(file)&&length(file)==1L&&!is.na(file)&&nzchar(file)) dirname(file) else character()
+# current_input() is NULL when chunks are run interactively. Guard it explicitly.
+document_dir <- function(x) {
+  if(is.character(x)&&length(x)==1L&&!is.na(x)&&nzchar(x)) dirname(x) else character()
 }
-script_args<-grep("^--file=",commandArgs(FALSE),value=TRUE)
-source_files<-unlist(lapply(sys.frames(),function(frame) {
-  if(exists("ofile",envir=frame,inherits=FALSE))get("ofile",envir=frame,inherits=FALSE)else NULL
-}),use.names=FALSE)
-script_candidates<-c(sub("^--file=","",script_args),source_files)
-script_candidates<-script_candidates[!is.na(script_candidates)&nzchar(script_candidates)]
-script_candidates<-script_candidates[file.exists(script_candidates)]
-script_file<-script_candidates[basename(script_candidates)=="Step1_Initial_Cleaning_and_LASSO.R"]
-script_file<-if(length(script_file))normalizePath(tail(script_file,1),winslash="/")else character()
-project_candidates<-unique(c(getOption("nhanes.project_dir"),getwd(),
-  file.path(getwd(),"nhanes-project","diabetes"),unlist(lapply(script_candidates,document_dir))))
-project_candidates<-project_candidates[
+input_file <- if("knitr" %in% loadedNamespaces()) knitr::current_input(dir=TRUE) else NULL
+editor_file <- if(requireNamespace("rstudioapi",quietly=TRUE)&&rstudioapi::isAvailable()) {
+  tryCatch(rstudioapi::getSourceEditorContext()$path,error=function(e)NULL)
+} else NULL
+project_candidates <- unique(c(getOption("nhanes.project_dir"),document_dir(input_file),
+  document_dir(editor_file),getwd()))
+project_candidates <- project_candidates[
   file.exists(file.path(project_candidates,"data/raw/P_DEMO.xpt")) &
   dir.exists(file.path(project_candidates,"inputs/cleaning_lasso_reference"))]
-if(!length(project_candidates))stop(
-  "Set the working directory to your existing NHANES project folder containing data/raw/ and inputs/cleaning_lasso_reference/. These input folders are included in the repository.",
-  call.=FALSE)
-project<-normalizePath(project_candidates[1],winslash="/",mustWork=TRUE)
-
-task_library<-file.path(project,".r-library")
-if(dir.exists(task_library)).libPaths(c(task_library,.libPaths()))
-required<-c("foreign","glmnet","jsonlite")
-missing_packages<-required[!vapply(required,requireNamespace,logical(1),quietly=TRUE)]
-if(length(missing_packages))stop("Run source(\"setup_nhanes_R.R\") first. Missing packages: ",
-  paste(missing_packages,collapse=", "),call.=FALSE)
-default_params<-list(output_dir="results/cleaning_lasso_R",repeated_cv_repeats=20,
-  repeated_cv_seed=64512000)
-analysis_params<-utils::modifyList(default_params,
-  if(exists("nhanes_params",inherits=TRUE)&&is.list(nhanes_params))nhanes_params else list())
+if(!length(project_candidates)) stop("Extract the complete repository and open this Rmd from the folder containing data/raw/ and inputs/.",call.=FALSE)
+project <- normalizePath(project_candidates[1],winslash="/",mustWork=TRUE)
+script_file <- file.path(project,"Step1_Initial_Cleaning_and_LASSO.Rmd")
+task_library <- file.path(project,".r-library")
+if(dir.exists(task_library)) .libPaths(c(task_library,.libPaths()))
+required <- c("foreign","glmnet","jsonlite","knitr")
+missing_packages <- required[!vapply(required,requireNamespace,logical(1),quietly=TRUE)]
+if(length(missing_packages)) stop("Run source('setup_nhanes_R.R') first. Missing: ",paste(missing_packages,collapse=", "),call.=FALSE)
+knitr::opts_knit$set(root.dir=project)
+knitr::opts_chunk$set(echo=TRUE,message=FALSE,warning=FALSE,error=FALSE,
+  fig.width=10,fig.height=5,dpi=150,cache=FALSE)
+# Keep params unchanged: rmarkdown locks that binding during Knit.
+default_params <- list(output_dir="results/cleaning_lasso_R",repeated_cv_repeats=20L,
+  repeated_cv_seed=64512000L,render_report_figures=TRUE)
+analysis_params <- utils::modifyList(default_params,
+  if(exists("params",inherits=TRUE)&&is.list(params)) params else list())
 out<-file.path(project,analysis_params$output_dir)
 dir.create(out,recursive=TRUE,showWarnings=FALSE)
 ref<-file.path(project,"inputs/cleaning_lasso_reference")
 save_csv<-function(x,name)write.csv(x,file.path(out,name),row.names=FALSE,na="")
 read_ref<-function(name)read.csv(file.path(ref,name),check.names=FALSE)
-show_table<-function(x,digits=4) {
-  display<-x
-  numeric_columns<-vapply(display,is.numeric,logical(1))
-  display[numeric_columns]<-lapply(display[numeric_columns],round,digits=digits)
-  print(display,row.names=FALSE)
-  invisible(x)
-}
+show_table<-function(x,digits=4) knitr::kable(x,digits=digits,row.names=FALSE)
 verification<-list()
 FACTORS<-c("BMI_5","age_10","female","race","education")
 FORM<-y~BMI_5+age_10+female+race+education
@@ -77,8 +81,13 @@ canonical<-function(x) {
   x<-sub("^race([0-9]+)$","race_\\1.0",x)
   sub("^education([0-9]+)$","education_\\1.0",x)
 }
+```
 
-# ---- cleaning ----
+# Merge and clean the raw data
+
+Merge P_DEMO, P_DIQ, and P_BMX by respondent sequence number (SEQN). Check unique identifiers, documented category codes, and valid BMI. Include adults aged 20 or older with a completed Mobile Examination Center (MEC) examination, positive examination weight, and available survey design identifiers. Exclude known pregnancy and non-definite outcomes; retain valid extremes and the released age-80-or-older category. Missing pregnancy status is retained. No age-at-diagnosis exclusion is applied.
+
+```{r cleaning}
 components<-c("DEMO","DIQ","BMX")
 paths<-file.path(project,"data/raw",paste0("P_",components,".xpt"))
 stopifnot(all(file.exists(paths)))
@@ -150,8 +159,13 @@ save_csv(d[d$eligible,],"cleaned_diabetes_complete_cases.csv")
 verification$cleaning<-list(status="passed",same_inputs_as_previous=TRUE,
   candidate_n=8206,complete_case_n=8038,complete_case_cases=1278)
 show_table(flow,0)
+```
 
-# ---- cleaning-checks ----
+# Audit missingness and categories
+
+Count missing values and category levels before selecting complete cases. Counts and demographic percentages describe the unweighted sample.
+
+```{r cleaning-checks}
 a<-d[d$eligible_known_outcome,]
 missingness<-do.call(rbind,lapply(FACTORS,function(v)data.frame(variable=v,n=nrow(a),
   missing=sum(is.na(a[[v]])),missing_percent=100*mean(is.na(a[[v]])))))
@@ -191,8 +205,13 @@ save_csv(cleaning_decisions,"cleaning_decisions.csv")
 show_table(missingness)
 show_table(category_counts,0)
 show_table(cleaning_decisions,0)
+```
 
-# ---- missingness-comparison ----
+# Compare included and excluded participants
+
+Summarize observed differences between complete and incomplete records. Complete-case filtering can introduce selection bias; it does not establish that missingness is harmless. No missing predictors are imputed in this baseline.
+
+```{r missingness-comparison}
 # Compare who is excluded; missing-data handling is a scientific decision,
 # not a way to remove participants until apparent model fit improves.
 included_excluded<-do.call(rbind,lapply(c("Included_complete","Excluded_missing_predictor"),function(group) {
@@ -204,8 +223,13 @@ included_excluded<-do.call(rbind,lapply(c("Included_complete","Excluded_missing_
 }))
 save_csv(included_excluded,"included_excluded_comparison.csv")
 show_table(included_excluded,2)
+```
 
-# ---- predictor-coding ----
+# Encode the five candidate groups
+
+Code age as (age - 50)/10 and BMI as (BMI - 25)/5 for interpretation. Use male, Mexican American, and less than ninth grade as reference categories. The five groups produce 12 predictor columns plus a separate intercept.
+
+```{r predictor-coding}
 d$female<-factor(d$female,levels=0:1)
 d$race<-factor(d$race,levels=c(1,2,3,4,6,7))
 d$education<-factor(d$education,levels=1:5)
@@ -220,8 +244,13 @@ stopifnot(ncol(x)==12,all(is.finite(x)),qr(cbind(1,x))$rank==13)
 owners<-attr(terms(FORM),"term.labels")[attr(model.matrix(FORM,g),"assign")[-1]]
 save_csv(coding,"variable_coding.csv")
 show_table(coding)
+```
 
-# ---- LASSO-functions ----
+# Weighted logistic LASSO and tuning functions
+
+Use the binomial negative log-likelihood with an L1 penalty and an unpenalized intercept. Fit weighted standardization separately inside every training sample. Tune among 13 logarithmically spaced penalties from 0.0001 to 1 using examination-weighted validation log loss. The one-standard-error rule selects the largest penalty whose mean validation loss is within one estimated standard error of the minimum.
+
+```{r LASSO-functions}
 roc_points<-function(y,p,w) {
   stopifnot(all(is.finite(p)),all(w>0),setequal(unique(y),0:1))
   z<-aggregate(cbind(case=w*y,control=w*(1-y)),list(cut=p),sum)
@@ -298,8 +327,13 @@ outer_map<-read_ref("outer_PSU_folds.csv")
 inner_map<-read_ref("inner_PSU_folds.csv")
 outer<-outer_map$fold[match(g$PSU_ID,outer_map$PSU_ID)]
 assert_folds(g,outer)
+```
 
-# ---- nested-CV ----
+# Nested cross-validation with grouped sampling units
+
+Use five outer test folds and five inner tuning folds. Whole primary sampling units (PSUs), defined by stratum/PSU pairs, remain together. Held-out participants do not affect standardization or penalty selection.
+
+```{r nested-CV}
 predictions<-list();tuning<-list();fold_choices<-list();fold_coefficients<-list()
 for(k in 1:5) {
   tr<-g[outer!=k,];te<-g[outer==k,]
@@ -341,8 +375,13 @@ verification$nested_CV<-list(status="passed",outer_folds=5,inner_folds=5,PSU_ove
   max_Brier_difference=max(abs(comparison$delta_Brier)))
 show_table(CV,6)
 show_table(do.call(rbind,fold_choices),6)
+```
 
-# ---- final-LASSO ----
+# Final descriptive feature-selection fit
+
+Tune on the full complete-case sample and fit the selected penalty for the final feature list. Nonzero columns are selected contrasts, not tests of statistical significance. Predictive evaluation uses separate outer-fold predictions.
+
+```{r final-LASSO}
 full_tune<-tune_lasso(g,outer)
 full_path<-lasso_path(g,g)
 coefficient_tables<-list();selection_tables<-list()
@@ -382,8 +421,13 @@ jsonlite::write_json(model_export,file.path(out,"LASSO_model.json"),auto_unbox=T
 saveRDS(model_export,file.path(out,"LASSO_model_parameters.rds"))
 show_table(selection,6)
 show_table(coefficients[c("method","term","factor","coefficient","selected")],6)
+```
 
-# ---- selection-stability ----
+# Selection across the original outer training folds
+
+Summarize column and group retention. A group is retained if at least one of its columns has coefficient magnitude above 10^-6.
+
+```{r selection-stability}
 outer_coefs<-do.call(rbind,fold_coefficients)
 term_owner<-function(term) {
   ifelse(grepl("^female_",term),"female",ifelse(grepl("^race_",term),"race",
@@ -406,8 +450,13 @@ contrast_stability<-do.call(rbind,lapply(split(outer_coefs[outer_coefs$term!="In
 save_csv(selection_stability,"LASSO_outer_factor_retention.csv")
 save_csv(contrast_stability,"LASSO_outer_contrast_retention.csv")
 show_table(selection_stability,2)
+```
 
-# ---- repeated-nested-functions ----
+# Functions for repeated PSU partitions
+
+Repeat the entire inner tuning process within every outer training sample. Record seeds, fold membership, preprocessing, selected columns, and predictions.
+
+```{r repeated-nested-functions}
 random_psu_folds<-function(frame,seed) {
   set.seed(seed)
   units<-sort(unique(as.character(frame$PSU_ID)))
@@ -520,8 +569,13 @@ text_md5<-function(x) {
   writeLines(x,path,useBytes=TRUE)
   unname(tools::md5sum(path))
 }
+```
 
-# ---- repeated-nested-CV ----
+# Repeated nested cross-validation and selection stability
+
+Run 20 different PSU partitions, giving 100 outer training fits per selection rule. Selection frequencies describe sensitivity to partitions of the same sample; they are not p-values or population confidence intervals.
+
+```{r repeated-nested-CV}
 REPEATS<-as.integer(analysis_params$repeated_cv_repeats)
 BASE_SEED<-as.integer(analysis_params$repeated_cv_seed)
 stopifnot(REPEATS>=2,REPEATS<=100,BASE_SEED>0,
@@ -633,8 +687,13 @@ jsonlite::write_json(repeat_verification,file.path(repeat_out,"verification.json
 show_table(performance_summary,5)
 show_table(factor_stability[c("rule","factor","retained_fits","total_fits","retention_percent")],1)
 show_table(contrast_stability_repeated[c("rule","term","retained_fits","total_fits","retention_percent")],1)
+```
 
-# ---- repeated-nested-figures ----
+# Plot selection stability
+
+Dots show repeat-level held-out AUC values. Lines and ranges summarize dependent data splits descriptively.
+
+```{r repeated-nested-figures}
 draw_repeated_results<-function() {
   op<-par(mfrow=c(1,2),mar=c(4.5,6,3,1));on.exit(par(op))
   colors<-c(minimum="#416b91",one_se="#af7948")
@@ -662,8 +721,13 @@ draw_repeated_results<-function() {
 png(file.path(repeat_out,"repeated_nested_CV.png"),width=1650,height=750,res=150)
 draw_repeated_results();dev.off()
 if(interactive())draw_repeated_results()
+```
 
-# ---- heldout-classification ----
+# Held-out checks for the feature-selection workflow
+
+Summarize weighted held-out classification and binomial deviance for the LASSO rules. These checks do not replace the later final-model analysis.
+
+```{r heldout-classification}
 classification<-do.call(rbind,lapply(unique(predictions$method),function(method) {
   z<-predictions[predictions$method==method,]
   positive<-z$probability>=.5;w<-z$weight;y<-z$y
@@ -681,8 +745,13 @@ classification<-do.call(rbind,lapply(unique(predictions$method),function(method)
 }))
 save_csv(classification,"LASSO_heldout_classification_at_half.csv")
 show_table(classification[c("method","threshold","sensitivity","specificity","accuracy","mean_binomial_deviance")],4)
+```
 
-# ---- LASSO-residual-checks ----
+# Descriptive residual checks for LASSO
+
+Inspect residuals with participant dots. These plots describe the penalized fit; they do not establish log-odds linearity or provide ordinary post-selection significance tests.
+
+```{r LASSO-residual-checks}
 j<-match(full_tune$choices["minimum"],LAMBDAS)
 pfit<-full_path$p[,j]
 bounded_p<-pmin(pmax(pfit,1e-12),1-1e-12)
@@ -712,8 +781,13 @@ draw_residuals();dev.off()
 if(interactive())draw_residuals()
 verification$residual_checks<-list(status="passed",n=nrow(diagnostics),
   scope="Descriptive raw/Pearson/deviance residuals for the selected penalized binomial fit; no Gaussian normality test or post-selection significance claim.")
+```
 
-# ---- figures ----
+# LASSO tuning and held-out plots
+
+Show participant BMI dots, validation-loss points, and held-out receiver operating characteristic (ROC) curves. Penalties are selected by log loss, not the sum of squared errors (SSE). Ordinary Akaike/Bayesian information criteria (AIC/BIC) for later unpenalized models must use the binomial log-likelihood; this notebook does not assign ordinary AIC/BIC to penalized fits.
+
+```{r figures}
 draw_figures<-function() {
   op<-par(mfrow=c(1,3),mar=c(4.5,4.5,3,1));on.exit(par(op))
   plot(g$y+.12*sin(g$SEQN*1.618),g$BMXBMI,pch=16,cex=.3,
@@ -741,8 +815,13 @@ draw_figures<-function() {
 png(file.path(out,"Cleaning_and_LASSO.png"),width=1800,height=675,res=150)
 draw_figures();dev.off()
 if(interactive())draw_figures()
+```
 
-# ---- verification ----
+# Reproduction checks
+
+Verify the original files are unchanged and save analysis checks and R/package versions.
+
+```{r verification}
 stopifnot(identical(unname(tools::md5sum(paths)),hashes$md5))
 verification$raw_files_unchanged<-TRUE
 verification$lecture_review<-list(date="2026-11-12",status="passed",
@@ -755,10 +834,58 @@ verification$repeated_nested_CV<-repeat_verification
 verification$scope<-"Data cleaning and weighted LASSO logistic regression only."
 verification$R_version<-R.version.string
 verification$package_versions<-as.list(vapply(required,function(x)as.character(packageVersion(x)),character(1)))
-verification$script_md5<-if(length(script_file))unname(tools::md5sum(script_file))else NA_character_
+verification$Rmd_md5<-if(length(script_file))unname(tools::md5sum(script_file))else NA_character_
 verification$status<-"passed"
 jsonlite::write_json(verification,file.path(out,"verification.json"),auto_unbox=TRUE,pretty=TRUE,digits=16)
 capture.output(sessionInfo(),file=file.path(out,"R_sessionInfo.txt"))
 show_table(data.frame(check=c("Cleaned inputs versus previous","Nested LASSO validation",
   "Final lambdas and selected factors",paste(REPEATS,"new nested PSU partitions"),
   "Original raw files"),status=c("passed","passed","passed","passed","unchanged")))
+```
+
+# Reproduce the descriptive report figures
+
+The five bundled R figure scripts use this run's cleaned CSV files. Age and BMI
+distribution plots show individual participant dots; vertical jitter separates
+overlapping observations without changing their measured values. Demographic
+pie percentages are unweighted sample percentages, not national estimates.
+
+```{r descriptive-report-figures}
+if(isTRUE(analysis_params$render_report_figures)) {
+  stopifnot(capabilities("cairo"))
+  figure_runner <- file.path(project,"render_step1_figures.R")
+  if(!file.exists(figure_runner)) stop("The figure scripts are missing. Download the complete project repository.")
+  task_rscript <- file.path(R.home("bin"),if(.Platform$OS.type=="windows")"Rscript.exe" else "Rscript")
+  task_status <- system2(task_rscript,shQuote(c(figure_runner,out)))
+  if(task_status!=0L) stop("A descriptive figure script failed; see its error above.")
+  cat("Descriptive report figures saved under:",file.path(out,"report_figures"))
+}
+```
+
+```{r display-feature-selection-figures, echo=FALSE, out.width="100%"}
+if(isTRUE(analysis_params$render_report_figures)) {
+  knitr::include_graphics(file.path(out,c("Cleaning_and_LASSO.png",
+    "repeated_nested_CV/repeated_nested_CV.png","LASSO_residual_diagnostics.png")))
+}
+```
+
+```{r display-descriptive-figures, echo=FALSE, out.width="100%"}
+if(isTRUE(analysis_params$render_report_figures)) {
+  descriptive_images <- list.files(file.path(out,"report_figures"),pattern="Preview[.]png$",
+    recursive=TRUE,full.names=TRUE)
+  if(length(descriptive_images)) knitr::include_graphics(descriptive_images)
+}
+```
+
+# Method references
+
+- CDC/NCHS documentation: [demographics and examination weights](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DEMO.htm), [diabetes questionnaire](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DIQ.htm), and [body measurements](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_BMX.htm).
+- Friedman, Hastie, and Tibshirani (2010). Regularization Paths for Generalized Linear Models via Coordinate Descent. [doi:10.18637/jss.v033.i01](https://doi.org/10.18637/jss.v033.i01).
+- Varma and Simon (2006). Bias in error estimation when using cross-validation for model selection. [doi:10.1186/1471-2105-7-91](https://doi.org/10.1186/1471-2105-7-91).
+
+The implementation retains the class-aligned binary logistic likelihood,
+indicator coding, and cross-validation framework. PSU grouping, weighted
+preprocessing, nested validation, and the supplementary one-standard-error
+comparison are explicit implementation choices. LASSO selection is limited to
+the five supplied groups and does not establish an optimal set among all NHANES
+predictors.
